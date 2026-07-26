@@ -109,7 +109,9 @@ pub mod identity;
 pub mod inference;
 pub mod hosting;
 pub mod iroh;
+pub mod lifi;
 pub mod marketplace;
+pub mod media_gen;
 pub mod memory;
 pub mod nanopayment;
 pub mod nft;
@@ -262,7 +264,15 @@ pub use hosting::{
 pub use iroh::{
     IrohAlpnEntry, IrohAlpnList, IrohClient, IrohEndpointId, IrohInfo, IrohPublishResult,
 };
+pub use lifi::{
+    LifiChain, LifiClient, LifiQuote, LifiRoute, LifiRouteRequest, LifiStatus,
+    LifiTransactionRequest,
+};
 pub use marketplace::MarketplaceClient;
+pub use media_gen::{
+    MediaGenCatalog, MediaGenClient, MediaGenInspectionClient, MediaGenJobList, MediaGenPayload,
+    MediaGenPublished, MediaGenQuote, MediaGenWorkerList,
+};
 pub use nanopayment::NanopaymentClient;
 pub use nft::{CollectionInfo, MintResult, NftClient, NftInfo, NftTransferResult, PointerResult};
 pub use passkey::{

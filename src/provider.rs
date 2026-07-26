@@ -69,6 +69,44 @@ impl ProviderClient {
         })
     }
 
+    /// Download a model from a specific source class.
+    ///
+    /// `source` selects where the node fetches the weights:
+    /// - `"network"` — verified network providers only, never HuggingFace
+    /// - `"huggingface"` — the HuggingFace Hub only
+    /// - `"auto"` (or any other value) — network-first with a HuggingFace fallback
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # use tenzro_sdk::{TenzroClient, config::SdkConfig};
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let config = SdkConfig::testnet();
+    /// # let client = TenzroClient::connect(config).await?;
+    /// let provider = client.provider();
+    /// let status = provider.download_model_from("gemma4-9b", "network").await?;
+    /// println!("Download {}: {:.1}%", status.status, status.progress_percent);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn download_model_from(
+        &self,
+        model_id: &str,
+        source: &str,
+    ) -> SdkResult<DownloadProgress> {
+        let result = self
+            .rpc
+            .call(
+                "tenzro_downloadModel",
+                json!({ "model_id": model_id, "source": source }),
+            )
+            .await?;
+        serde_json::from_value(result).map_err(|e| {
+            SdkError::RpcError(format!("Failed to parse download status: {}", e))
+        })
+    }
+
     /// Get download progress for a model
     ///
     /// # Example

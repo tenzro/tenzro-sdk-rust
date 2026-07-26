@@ -63,15 +63,30 @@ loop {
 peer-reported network tips (gossiped on `tenzro/status`); pair it with
 `get_block_range` to drive a catch-up loop only when needed.
 
-## Modules (69)
+## Modules (85)
 
 | Module | Description |
 |--------|-------------|
+| `client` | Primary entry point — `TenzroClient` hands out every sub-client below |
 | `auth` | OAuth 2.1 + DPoP onboarding (human, delegated agent, autonomous agent), JWT/DID revocation, HITL approvals |
 | `wallet` | Create wallets, check balances, send transactions |
+| `signer` | Low-level `PluggableSigner` seam for custom wallet developers — bring your own key custody |
+| `passkey` | `PasskeyWallet` — the default three-line composition (platform authenticator + FROST + recovery) |
+| `passkey_client` | RPC client for the `tenzro_*Passkey*` / `*Recovery*` / `*SessionKey*` / `*HardwareSigner*` surface |
+| `device_key` | Hardware-backed device keys + biometric `KeystoreUnlocker` so an embedded node's FROST wallet survives restart (Secure Enclave + Touch ID). Behind the `device-key` cargo feature |
 | `identity` | TDIP DIDs, credentials, usernames, delegation |
 | `agent` | Register agents, spawn, swarms, messaging |
 | `inference` | Model discovery, chat, and multi-modal inference (forecast, vision embed/similarity, text embedding, segmentation, detection, audio ASR, video embed) — modality-aware routing via `tenzro_forecast`, `tenzro_visionEmbed`, `tenzro_textEmbed`, `tenzro_segment`, `tenzro_detect`, `tenzro_transcribe`, `tenzro_videoEmbed`. Intent routing: `route_intent(&params)` (resolve an intent to a model without naming one), `chat_by_intent(&params, messages)` (resolve and run in one call), `orchestrate(&request)` (plan and run an ordered set of models, skills, tools, and agent/swarm delegation for a goal). Streaming: `chat_stream` (token stream), `chat_stream_channel` (per-token billing on a micropayment channel). `get_provenance(content_hash)` resolves the cached synthetic-content manifest (EU AI Act Art. 50(2)) for generated output. Content-addressed weights: `get_model_hash(id)` reads the canonical BLAKE3/SHA-256 record a fetcher verifies weights against before load, `list_model_hashes()` lists every recorded hash, `record_model_hash(id, &files)` anchors one (permissionless, first-recorder-wins) |
+| `media_gen` | Generative image and video. `MediaGenInspectionClient` is read-only (catalog, `quote`, job queue, one job, worker registry, receipt, and the three content-addressed payloads — `fetch_output`, `fetch_latent`, `fetch_input`); `MediaGenClient` is the write surface (`post_job`, `enroll_worker`, `claim_job`, `mark_running`, `fail_job`, `publish_output`, `record_handoff`, `submit_receipt`). Priced by the pixel-step (`width × height × steps × frames`). A pipeline whose denoising schedule splits at a timestep boundary is served by two workers holding one expert each: the job carries a required role per half, and the high-noise worker commits to the one intermediate latent via `record_handoff` so its partner can pull it and finish |
+| `cortex` | Recurrent-depth reasoning — treats loop depth as the rented resource rather than tokens |
+| `training` | Tenzro Train read side — runs, one run, receipts, sealed manifests |
+| `compute` | Compute rental against a node started with the `ai` role — fixed-term CPU/GPU capacity |
+| `storage` | Decentralized storage against a node started with the `storage` role — erasure-coded objects over content-addressed shards |
+| `database` | Managed databases a node's operator wired up: external (Postgres, Qdrant, Valkey) and embedded engines |
+| `knowledge` | Operator-curated queryable data resources: vector DBs, RAG indices, document corpora, live feeds |
+| `resources` | Unified discovery + invocation across six registries (tools, skills, knowledge, workflow templates, agent templates, models) |
+| `mcp_host` | MCP plugin host — operator-only sealed credential vault (admin-token-gated) |
+| `iroh` | Consumer surface over the shared `IrohBackedResolver` — publish and fetch `tenzro://blob/<hash>` content |
 | `token` | Create tokens, cross-VM transfers, registry |
 | `nft` | Collections, minting, transfers, cross-VM pointers |
 | `bridge` | LayerZero, CCIP, deBridge, LI.FI bridging |
@@ -121,7 +136,14 @@ peer-reported network tips (gossiped on `tenzro/status`); pair it with
 | `attested_clock` | TEE-attested-timestamp envelope for saga step deadlines + obligation expiry — 30s drift tolerance |
 | `signed_agent_card` | A2A v1.0 SignedAgentCard JWS envelope helpers + canonical-hash computation for verifier rebinding |
 | `wormhole_ntt` | Wormhole NTT (Native Token Transfers) — NttManager registry + multi-transceiver chain catalog (Wormhole / Axelar / LayerZero / custom) |
-| `chainlink_feed` | (Internal node-side) Chainlink AggregatorV3 reader with 30s in-memory cache, per-feed staleness threshold, cross-feed rate derivation. Used by the bridge fee oracle when operator enables `chainlink_feeds` in node config. |
+| `ccip` | Chainlink CCIP — fee quoting, send, execution tracking, token-pool and rate-limiter inspection |
+| `validator` | Validator registry — state, list, active set (read) plus key rotation |
+| `sla` | Validator-side SLA fault-detector inspection |
+| `snapshot` | State-sync snapshots — the five RPCs that drive sync between nodes |
+| `adaptive_burn` | Adaptive-burn governance dial — current config, rolling supply metrics, recommended action |
+| `seed_agent` | SeedAgent treasury earmark + protocol-owned bootstrap agent registry |
+| `api_key` | API-key management across both control planes (operator-protected and subject self-service) |
+| `canton_agent` | Agentic Canton surface layered on `canton` — autonomous-agent flows rather than operator ops |
 | `circuit_breaker` | Provider health management |
 | `nanopayment` | Micropayment channels |
 | `erc7802` | Cross-chain token mint/burn |

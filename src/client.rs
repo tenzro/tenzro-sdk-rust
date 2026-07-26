@@ -636,6 +636,22 @@ impl TenzroClient {
         crate::training::TrainingClient::new(self.rpc.clone())
     }
 
+    /// Creates a Tenzro Media Gen read-side client — the curated
+    /// diffusers catalog, a pixel-step price quote, the job queue, the
+    /// worker registry, a job's signed receipt, and the rendered bytes
+    /// or intermediate latent behind it. No write surface.
+    pub fn media_gen_inspection(&self) -> crate::media_gen::MediaGenInspectionClient {
+        crate::media_gen::MediaGenInspectionClient::new(self.rpc.clone())
+    }
+
+    /// Creates a Tenzro Media Gen write-side client — post a job, enroll
+    /// a worker, claim a job or one expert half of it, report progress,
+    /// publish rendered bytes, hand an intermediate latent to the
+    /// low-noise partner, and seal the receipt.
+    pub fn media_gen(&self) -> crate::media_gen::MediaGenClient {
+        crate::media_gen::MediaGenClient::new(self.rpc.clone())
+    }
+
     /// Creates a validator-side SLA fault-detector inspection client.
     /// Wraps `tenzro_slaIssueProbe`, `tenzro_slaListOutstandingProbes`,
     /// and `tenzro_slaGetParams`. The probe-issuing call is
