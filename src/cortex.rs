@@ -1,8 +1,8 @@
 //! Cortex SDK — recurrent-depth reasoning client for Tenzro Network.
 //!
-//! Cortex is the reasoning-worker tier on Tenzro Network. It treats *loop
-//! depth* of recurrent-depth transformers (e.g. OpenMythos-style RDT models)
-//! as a first-class, schedulable, billable primitive.
+//! Cortex is the reasoning-worker tier on Tenzro Network. It schedules and
+//! bills the *loop depth* of recurrent-depth transformers (e.g.
+//! OpenMythos-style RDT models) directly, as its own primitive.
 //!
 //! This module wraps the four `tenzro_*Cortex*` JSON-RPC methods:
 //! - `tenzro_cortexReason` (alias: `tenzro_cortexInference`)

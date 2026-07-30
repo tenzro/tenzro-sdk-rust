@@ -1,4 +1,4 @@
-//! Multi-party saga workflow end-to-end example.
+//! Multi-party saga workflow example covering the full lifecycle.
 //!
 //! Opens a two-step DvP workflow (buyer escrows USDC, seller delivers
 //! T-bills), drives each step through Execute → Verify, finalizes, and

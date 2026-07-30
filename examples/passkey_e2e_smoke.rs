@@ -1,4 +1,4 @@
-//! End-to-end synthetic-key smoke test for the passkey-first wallet RPCs.
+//! Full-path synthetic-key smoke test for the passkey-first wallet RPCs.
 //!
 //! Drives the full happy path against a live node:
 //!   1. enroll a synthetic passkey + ML-DSA-65 → smart account created
@@ -19,8 +19,8 @@
 //! ```
 //!
 //! The signing material is synthetic — software P-256 + software ML-DSA-65
-//! generation, not a real platform authenticator. The point is to exercise
-//! the RPC handlers and persistence end-to-end; the on-chain WebAuthn /
+//! generation, not a hardware platform authenticator. The point is to
+//! exercise the RPC handlers and persistence; the on-chain WebAuthn /
 //! validator pipelines are covered by their own unit tests.
 
 use std::time::{SystemTime, UNIX_EPOCH};

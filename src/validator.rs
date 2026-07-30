@@ -122,8 +122,8 @@ pub struct RotateValidatorKeyRequest {
 
 /// Result of `tenzro_rotateValidatorKey`.
 ///
-/// The rotation is recorded on the receiving node only — until the
-/// consensus-mediated `RotateValidatorKey` typed transaction ships,
+/// The rotation is recorded on the receiving node only. There is no
+/// consensus-mediated `RotateValidatorKey` typed transaction, so
 /// operators must fan out the same request to every active validator
 /// to avoid a fork at the next epoch boundary (see
 /// `tools/deploy/rotate-validator-key.sh`).
@@ -189,7 +189,7 @@ impl ValidatorClient {
     /// be produced offline with the *current* consensus key over the
     /// canonical preimage — see [`RotateValidatorKeyRequest`].
     ///
-    /// The rotation lands on the receiving node only. Operators must
+    /// The rotation applies to the receiving node only. Operators must
     /// fan out the same call to every active validator before the
     /// next epoch boundary to avoid a fork — see
     /// `tools/deploy/rotate-validator-key.sh`.

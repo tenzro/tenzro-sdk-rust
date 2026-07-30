@@ -1,4 +1,4 @@
-//! Capital Intent end-to-end example.
+//! Capital Intent example covering the full lifecycle.
 //!
 //! Opens a CapitalIntent, auto-assigns it to a solver (auto-ranked by
 //! ERC-8004 reputation + price + ETA), executes a leg, verifies, and

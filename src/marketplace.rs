@@ -135,7 +135,7 @@ impl MarketplaceClient {
         })
     }
 
-    /// Invokes (runs) a spawned agent template end-to-end.
+    /// Invokes (runs) a spawned agent template through its full task cycle.
     ///
     /// For paid templates the `payer_wallet` is charged per invocation:
     /// * `AGENT_MARKETPLACE_COMMISSION_BPS` (5%) flows to the network treasury

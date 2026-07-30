@@ -397,9 +397,19 @@ impl TenzroClient {
         InferenceClient::new(self.rpc.clone())
     }
 
+    /// Creates a multi-modal client over the node's ONNX runtimes —
+    /// forecast, vision encoders, text embeddings, click-driven and
+    /// text-promptable segmentation, detection, audio ASR, and video.
+    /// Each modality exposes the curated catalog, the loaded set, load,
+    /// unload, and one inference verb.
+    pub fn multimodal(&self) -> crate::multimodal::MultimodalClient {
+        crate::multimodal::MultimodalClient::new(self.rpc.clone())
+    }
+
     /// Creates a Cortex client for recurrent-depth reasoning operations.
     ///
-    /// Cortex treats recurrent-loop depth as a first-class billable primitive.
+    /// Cortex meters and bills recurrent-loop depth directly, as its own
+    /// primitive.
     /// Use this to submit reasoning requests with explicit budget envelopes
     /// (Fast / Standard / Deep / Institutional tiers) and receive signed
     /// receipts binding inputs, outputs, and worker identity.
@@ -523,13 +533,6 @@ impl TenzroClient {
     /// references when dispatching tenant invocations to upstream MCPs.
     pub fn mcp_host(&self) -> crate::mcp_host::McpHostClient {
         crate::mcp_host::McpHostClient::new(self.rpc.clone())
-    }
-
-    /// Creates a Canton-agent client. Covers the autonomous agent
-    /// Canton surface: mandate-bound DAML write, scoped read via
-    /// watchParty, and rolled-up analytics.
-    pub fn canton_agent(&self) -> crate::canton_agent::CantonAgentClient {
-        crate::canton_agent::CantonAgentClient::new(self.rpc.clone())
     }
 
     /// Creates an AP2 client for agentic payment protocol operations

@@ -190,11 +190,17 @@ impl WalletClient {
     /// both the Ed25519 and ML-DSA-65 legs, verifies them against the
     /// preimage, and submits to the mempool. Private keys never travel
     /// over the wire.
+    ///
+    /// When the controller has put transfers on the AAP always-ask list, the
+    /// first call returns JSON-RPC `-32002` with `data.approval_id`. Pass
+    /// that id back as `approval_id` once the controller has approved it and
+    /// the transfer executes; a denial returns the approver's reason.
     pub async fn send(
         &self,
         from: Address,
         to: Address,
         amount: u64,
+        approval_id: Option<&str>,
     ) -> SdkResult<String> {
         let from_hex = format!("0x{}", hex::encode(from.as_bytes()));
         let to_hex = format!("0x{}", hex::encode(to.as_bytes()));
@@ -222,20 +228,20 @@ impl WalletClient {
         )
         .unwrap_or(1337);
 
-        self.rpc
-            .call(
-                "tenzro_signAndSendTransaction",
-                serde_json::json!({
-                    "from": from_hex,
-                    "to": to_hex,
-                    "value": amount,
-                    "gas_limit": 21000,
-                    "gas_price": 1_000_000_000u64,
-                    "nonce": nonce,
-                    "chain_id": chain_id,
-                }),
-            )
-            .await
+        let mut params = serde_json::json!({
+            "from": from_hex,
+            "to": to_hex,
+            "value": amount,
+            "gas_limit": 21000,
+            "gas_price": 1_000_000_000u64,
+            "nonce": nonce,
+            "chain_id": chain_id,
+        });
+        if let Some(id) = approval_id {
+            params["approval_id"] = serde_json::Value::String(id.to_string());
+        }
+
+        self.rpc.call("tenzro_signAndSendTransaction", params).await
     }
 
     /// Signs a TNZO transfer locally with a self-custody [`HybridSigner`]

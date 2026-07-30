@@ -85,6 +85,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    println!("Auth lifecycle exercised end-to-end.");
+    println!("Auth lifecycle exercised in full.");
     Ok(())
 }

@@ -144,6 +144,49 @@ impl InferenceClient {
             .await
     }
 
+    /// Reports how a routed call turned out, so per-cluster error rates
+    /// reflect what happened rather than only what the catalog declares.
+    /// `cluster` is the `cluster` from the routing decision.
+    ///
+    /// In practice this carries [`RouteOutcome::Escalated`] — the outcome only
+    /// the caller knows, because it means the caller took the answer to a
+    /// stronger model. `resolved` and `failed` are already recorded by
+    /// `chat_by_intent` from the dispatch itself. Reporting is advisory:
+    /// `retained: false` in the response means the node has no difficulty
+    /// index wired, so the feedback was accepted and discarded.
+    pub async fn record_route_outcome(
+        &self,
+        model_id: &str,
+        cluster: u32,
+        outcome: RouteOutcome,
+    ) -> SdkResult<serde_json::Value> {
+        self.rpc
+            .call(
+                "tenzro_recordRouteOutcome",
+                serde_json::json!({
+                    "model_id": model_id,
+                    "cluster": cluster,
+                    "outcome": outcome.as_str(),
+                }),
+            )
+            .await
+    }
+
+    /// Reads the node's difficulty index: how many clusters it has discovered
+    /// and how many prompts landed in each. With `model_id`, also returns that
+    /// model's per-cluster outcome counters and error rate. An operator
+    /// diagnostic — routing does not depend on it.
+    pub async fn route_difficulty_stats(
+        &self,
+        model_id: Option<&str>,
+    ) -> SdkResult<serde_json::Value> {
+        let params = match model_id {
+            Some(id) => serde_json::json!({ "model_id": id }),
+            None => serde_json::json!({}),
+        };
+        self.rpc.call("tenzro_routeDifficultyStats", params).await
+    }
+
     /// Satisfies a natural-language intent by planning and running an ordered
     /// set of capabilities — models, registered skills, registered tools, and
     /// agent/swarm delegation. One layer above [`InferenceClient::chat_by_intent`]:
@@ -185,6 +228,45 @@ impl InferenceClient {
             )
             .await
     }
+
+    /// Reads back what one finished generation consumed and cost, by the id the
+    /// caller already holds — a `chatcmpl-…` from a chat completion, or the
+    /// `request_id` of a routed inference.
+    ///
+    /// Useful when a stream was consumed and the terminal chunk went by, or
+    /// when reconciling a billing period against your own request log. The node
+    /// returns JSON-RPC `-32004` when the id is unknown to it, which also
+    /// covers a generation still running or one that failed before it could be
+    /// recorded — surfaces as `SdkError::RpcError`.
+    pub async fn get_generation(&self, id: &str) -> SdkResult<GenerationStats> {
+        self.rpc
+            .call("tenzro_getGeneration", serde_json::json!({ "id": id }))
+            .await
+    }
+
+    /// Reads usage. Which tier comes back follows the filters given: pass both
+    /// a model and a provider for the matching records, one for that model's or
+    /// provider's rollup, neither for the global rollup plus the per-model and
+    /// per-provider breakdowns.
+    ///
+    /// Records are the node's bounded ring of recent generations; the rollups
+    /// are lifetime totals that survive restart.
+    pub async fn list_inference_usage(
+        &self,
+        model_id: Option<&str>,
+        provider: Option<&str>,
+    ) -> SdkResult<InferenceUsage> {
+        let mut params = serde_json::Map::new();
+        if let Some(model_id) = model_id {
+            params.insert("model_id".to_string(), serde_json::json!(model_id));
+        }
+        if let Some(provider) = provider {
+            params.insert("provider".to_string(), serde_json::json!(provider));
+        }
+        self.rpc
+            .call("tenzro_listInferenceUsage", serde_json::Value::Object(params))
+            .await
+    }
 }
 
 /// The shared intent fields consumed by `route_intent` and `chat_by_intent`.
@@ -211,6 +293,11 @@ pub struct IntentParams {
     pub payer_did: Option<String>,
     /// Payer wallet address (hex) — enables the wallet-balance ceiling.
     pub payer_address: Option<String>,
+    /// Text the model will answer, used only to place the request in a
+    /// difficulty cluster. It is not sent to any provider by `route_intent`.
+    /// On `chat_by_intent` the node derives it from the chat turns, so it only
+    /// needs setting when routing without dispatching.
+    pub prompt: Option<String>,
 }
 
 impl IntentParams {
@@ -265,6 +352,13 @@ impl IntentParams {
         self
     }
 
+    /// Sets the prompt used to place the request in a difficulty cluster.
+    #[must_use]
+    pub fn with_prompt(mut self, prompt: impl Into<String>) -> Self {
+        self.prompt = Some(prompt.into());
+        self
+    }
+
     /// Serializes into the node's snake_case RPC param object.
     fn to_json(&self) -> serde_json::Value {
         let mut obj = serde_json::json!({ "use_case": self.use_case });
@@ -289,6 +383,9 @@ impl IntentParams {
         if let Some(ref a) = self.payer_address {
             obj["payer_address"] = serde_json::json!(a);
         }
+        if let Some(ref p) = self.prompt {
+            obj["prompt"] = serde_json::json!(p);
+        }
         obj
     }
 }
@@ -308,9 +405,51 @@ pub struct RouteDecision {
     /// Ordered fallback model ids.
     #[serde(default)]
     pub fallback_chain: Vec<String>,
+    /// Difficulty cluster the prompt landed in. `None` when no prompt was
+    /// supplied or the node has no embedding model loaded. Echo it back to
+    /// [`InferenceClient::record_route_outcome`] so the observation lands on
+    /// the right cluster.
+    #[serde(default)]
+    pub cluster: Option<u32>,
+    /// The chosen model's observed adverse-outcome rate in that cluster.
+    /// `None` when the cluster has no observations, meaning the decision was
+    /// made on declared metadata alone.
+    #[serde(default)]
+    pub expected_error: Option<f64>,
+    /// Wallet address (hex) of the provider whose announced offer won. Absent
+    /// when the winner came from this node's own catalog, where the serving
+    /// operator is resolved at dispatch time.
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// The winning offer's endpoint, present alongside `provider`.
+    #[serde(default)]
+    pub endpoint: Option<String>,
     /// Human-readable selection reason.
     #[serde(default)]
     pub reason: String,
+}
+
+/// How a routed call turned out, reported through
+/// [`InferenceClient::record_route_outcome`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RouteOutcome {
+    /// The selected model answered acceptably.
+    Resolved,
+    /// The caller took the answer to a stronger model.
+    Escalated,
+    /// The call did not produce a usable answer.
+    Failed,
+}
+
+impl RouteOutcome {
+    /// The wire label the node expects.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Resolved => "resolved",
+            Self::Escalated => "escalated",
+            Self::Failed => "failed",
+        }
+    }
 }
 
 /// The intent→capabilities request for `orchestrate`.
@@ -458,4 +597,362 @@ pub struct InferenceResult {
     /// Tokens used
     #[serde(default)]
     pub tokens_used: u64,
+}
+
+/// Reads a `u128` the node wrote as a JSON number below `u64::MAX` and as a
+/// decimal string above it, and writes it back the same way.
+mod u128_wire {
+    use serde::de::{self, Visitor};
+    use serde::{Deserializer, Serializer};
+    use std::fmt;
+
+    pub fn serialize<S: Serializer>(value: &u128, serializer: S) -> Result<S::Ok, S::Error> {
+        if *value <= u64::MAX as u128 {
+            serializer.serialize_u64(*value as u64)
+        } else {
+            serializer.serialize_str(&value.to_string())
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u128, D::Error> {
+        struct U128Visitor;
+
+        impl<'de> Visitor<'de> for U128Visitor {
+            type Value = u128;
+
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("a non-negative integer or decimal string fitting in u128")
+            }
+
+            fn visit_u64<E: de::Error>(self, v: u64) -> Result<u128, E> {
+                Ok(v as u128)
+            }
+
+            fn visit_u128<E: de::Error>(self, v: u128) -> Result<u128, E> {
+                Ok(v)
+            }
+
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<u128, E> {
+                u128::try_from(v).map_err(|_| E::custom(format!("negative integer {v}")))
+            }
+
+            fn visit_str<E: de::Error>(self, s: &str) -> Result<u128, E> {
+                s.parse::<u128>()
+                    .map_err(|e| E::custom(format!("invalid u128 string {s:?}: {e}")))
+            }
+
+            fn visit_string<E: de::Error>(self, s: String) -> Result<u128, E> {
+                self.visit_str(&s)
+            }
+        }
+
+        deserializer.deserialize_any(U128Visitor)
+    }
+}
+
+/// What one finished generation consumed and cost, as recorded by the node.
+///
+/// The dimensions past prompt and completion are written only when the call
+/// actually consumed them, so a chat completion carries none of the media
+/// fields and they arrive here as zero. Read one back with
+/// [`InferenceClient::get_generation`].
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct GenerationStats {
+    /// The id the read was keyed on — a `chatcmpl-…` or a `request_id`.
+    #[serde(default)]
+    pub id: String,
+    /// Model that produced it.
+    #[serde(default)]
+    pub model: String,
+    /// Payee address of the node that served it, hex.
+    #[serde(default)]
+    pub provider: String,
+    /// The whole prompt, including anything served from cache.
+    #[serde(default)]
+    pub input_tokens: u64,
+    /// Tokens generated.
+    #[serde(default)]
+    pub output_tokens: u64,
+    /// Every token-denominated dimension summed, image tokens included.
+    #[serde(default)]
+    pub total_tokens: u64,
+    /// Bytes received from the consumer.
+    #[serde(default)]
+    pub bytes_in: u64,
+    /// Bytes sent back to the consumer.
+    #[serde(default)]
+    pub bytes_out: u64,
+    /// Cost in the smallest TNZO unit, as a decimal string.
+    #[serde(default)]
+    pub cost_wei: String,
+    /// Wall time the generation took.
+    #[serde(default)]
+    pub latency_ms: u64,
+    /// Absent when the recorded latency is zero.
+    #[serde(default)]
+    pub tokens_per_second: Option<f64>,
+    /// Unix milliseconds at which it was recorded.
+    #[serde(default)]
+    pub created: i64,
+    /// Prompt tokens served from a warm prefix cache.
+    #[serde(default)]
+    pub cached_read_tokens: u64,
+    /// Prompt tokens written into the prefix cache for a later call to reuse.
+    #[serde(default)]
+    pub cached_write_tokens: u64,
+    /// Recurrent reasoning loops a Cortex call executed.
+    #[serde(default)]
+    pub reasoning_loops: u64,
+    /// Tokens attributed to image inputs, derived from geometry by the model's
+    /// tokenization descriptor rather than counted by a tokenizer.
+    #[serde(default)]
+    pub image_tokens: u64,
+    /// Audio consumed, whole seconds.
+    #[serde(default)]
+    pub audio_seconds: u64,
+    /// Video consumed, whole seconds.
+    #[serde(default)]
+    pub video_seconds: u64,
+    /// Frames a video generation produced or a video encoder consumed.
+    #[serde(default)]
+    pub frames: u64,
+    /// Denoising work — `width × height × steps × frames` — written as a
+    /// decimal string.
+    #[serde(default)]
+    pub pixel_steps: String,
+}
+
+/// What one call consumed, every dimension present and zero where unused.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BillableUnits {
+    /// Prompt tokens processed, excluding any served from cache.
+    #[serde(default)]
+    pub input_tokens: u32,
+    /// Tokens generated.
+    #[serde(default)]
+    pub output_tokens: u32,
+    /// Prompt tokens served from a warm prefix cache.
+    #[serde(default)]
+    pub cached_read_tokens: u32,
+    /// Prompt tokens written into the cache for later reuse.
+    #[serde(default)]
+    pub cached_write_tokens: u32,
+    /// Recurrent reasoning loops executed.
+    #[serde(default)]
+    pub reasoning_loops: u32,
+    /// Tokens derived from image geometry.
+    #[serde(default)]
+    pub image_tokens: u32,
+    /// Audio consumed, milliseconds.
+    #[serde(default)]
+    pub audio_ms: u64,
+    /// Video consumed, milliseconds.
+    #[serde(default)]
+    pub video_ms: u64,
+    /// Denoising work: `width × height × steps × frames`.
+    #[serde(default, with = "u128_wire")]
+    pub pixel_steps: u128,
+    /// Frames produced or consumed.
+    #[serde(default)]
+    pub frames: u32,
+}
+
+/// One recorded generation, as it sits in the node's ring of recent records.
+///
+/// This is the raw record rather than the reshaped [`GenerationStats`]:
+/// `provider_id` is the raw 32-byte address, durations stay in milliseconds,
+/// and every dimension is present rather than conditional.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct UsageRecord {
+    /// Lookup key — the client-visible generation id when the producer minted
+    /// one, a timestamp-plus-UUID otherwise.
+    #[serde(default)]
+    pub record_id: String,
+    /// Model that produced it.
+    #[serde(default)]
+    pub model_id: String,
+    /// The serving provider's address, as 32 bytes.
+    #[serde(default)]
+    pub provider_id: Vec<u8>,
+    /// Billable work the call consumed, across every modality.
+    #[serde(default)]
+    pub units: BillableUnits,
+    /// Bytes received from the consumer.
+    #[serde(default)]
+    pub bytes_in: u64,
+    /// Bytes sent back to the consumer.
+    #[serde(default)]
+    pub bytes_out: u64,
+    /// Cost in the smallest TNZO unit.
+    #[serde(default)]
+    pub cost: u64,
+    /// Wall time the generation took.
+    #[serde(default)]
+    pub latency_ms: u64,
+    /// Unix milliseconds.
+    #[serde(default)]
+    pub timestamp: i64,
+}
+
+/// Lifetime totals of every billable dimension, on the aggregate reads.
+///
+/// The per-call counters on [`BillableUnits`] are sized for one request; summed
+/// over a provider's lifetime they would wrap, so these are widened.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BillableTotals {
+    /// Prompt tokens read.
+    #[serde(default)]
+    pub input_tokens: u64,
+    /// Completion tokens generated.
+    #[serde(default)]
+    pub output_tokens: u64,
+    /// Prompt tokens served from a warm prefix cache.
+    #[serde(default)]
+    pub cached_read_tokens: u64,
+    /// Prompt tokens written into a prefix cache.
+    #[serde(default)]
+    pub cached_write_tokens: u64,
+    /// Reasoning loops executed.
+    #[serde(default)]
+    pub reasoning_loops: u64,
+    /// Tokens derived from image geometry.
+    #[serde(default)]
+    pub image_tokens: u64,
+    /// Audio processed, milliseconds.
+    #[serde(default)]
+    pub audio_ms: u64,
+    /// Video processed, milliseconds.
+    #[serde(default)]
+    pub video_ms: u64,
+    /// Accumulated denoising work.
+    #[serde(default)]
+    pub pixel_steps: u128,
+    /// Frames produced or consumed.
+    #[serde(default)]
+    pub frames: u64,
+}
+
+/// Usage rolled up for one model.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ModelUsageStats {
+    /// Model the rollup covers.
+    #[serde(default)]
+    pub model_id: String,
+    /// Requests counted.
+    #[serde(default)]
+    pub inference_count: u64,
+    /// Lifetime totals of every billable dimension.
+    #[serde(default)]
+    pub total_units: BillableTotals,
+    /// Cost in the smallest TNZO unit.
+    #[serde(default)]
+    pub total_cost: u64,
+    /// Summed latency, for deriving an average.
+    #[serde(default)]
+    pub total_latency_ms: u64,
+    /// Bytes received from consumers.
+    #[serde(default)]
+    pub total_bytes_in: u64,
+    /// Bytes sent back to consumers.
+    #[serde(default)]
+    pub total_bytes_out: u64,
+    /// Unix milliseconds of the first counted request.
+    #[serde(default)]
+    pub first_inference: Option<i64>,
+    /// Unix milliseconds of the most recent counted request.
+    #[serde(default)]
+    pub last_inference: Option<i64>,
+}
+
+/// Usage rolled up for one provider — the same shape, counted as earnings.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ProviderUsageStats {
+    /// The provider's address, as 32 bytes.
+    #[serde(default)]
+    pub provider_id: Vec<u8>,
+    /// Requests served.
+    #[serde(default)]
+    pub inference_count: u64,
+    /// Lifetime totals of every billable dimension served.
+    #[serde(default)]
+    pub total_units: BillableTotals,
+    /// Revenue earned in the smallest TNZO unit.
+    #[serde(default)]
+    pub total_revenue: u64,
+    /// Summed latency.
+    #[serde(default)]
+    pub total_latency_ms: u64,
+    /// Bytes received from consumers.
+    #[serde(default)]
+    pub total_bytes_in: u64,
+    /// Bytes sent back to consumers.
+    #[serde(default)]
+    pub total_bytes_out: u64,
+    /// Unix milliseconds of the first request served.
+    #[serde(default)]
+    pub first_inference: Option<i64>,
+    /// Unix milliseconds of the most recent request served.
+    #[serde(default)]
+    pub last_inference: Option<i64>,
+}
+
+/// Usage rolled up across everything this node has served or routed.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct GlobalUsageStats {
+    /// Requests counted across all models.
+    #[serde(default)]
+    pub total_inference_count: u64,
+    /// Lifetime totals of every billable dimension.
+    #[serde(default)]
+    pub total_units: BillableTotals,
+    /// Cost in the smallest TNZO unit.
+    #[serde(default)]
+    pub total_cost: u64,
+    /// Summed latency.
+    #[serde(default)]
+    pub total_latency_ms: u64,
+    /// Bytes received from consumers.
+    #[serde(default)]
+    pub total_bytes_in: u64,
+    /// Bytes sent back to consumers.
+    #[serde(default)]
+    pub total_bytes_out: u64,
+    /// Distinct models that have been used.
+    #[serde(default)]
+    pub unique_models: u64,
+    /// Distinct providers that have served requests.
+    #[serde(default)]
+    pub unique_providers: u64,
+    /// Unix milliseconds of the first counted request.
+    #[serde(default)]
+    pub first_inference: Option<i64>,
+    /// Unix milliseconds of the most recent counted request.
+    #[serde(default)]
+    pub last_inference: Option<i64>,
+}
+
+/// What [`InferenceClient::list_inference_usage`] returns. Which field is
+/// populated follows the filters given: both filters returns the matching
+/// `records`, one returns that model's or provider's rollup, neither returns
+/// all three tiers.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct InferenceUsage {
+    /// Matching recent records, when both filters were given.
+    #[serde(default)]
+    pub records: Option<Vec<UsageRecord>>,
+    /// One model's rollup, when only `model_id` was given.
+    #[serde(default)]
+    pub model_stats: Option<ModelUsageStats>,
+    /// One provider's rollup, when only `provider` was given.
+    #[serde(default)]
+    pub provider_stats: Option<ProviderUsageStats>,
+    /// Network-wide rollup, when neither filter was given.
+    #[serde(default)]
+    pub global: Option<GlobalUsageStats>,
+    /// Per-model breakdown, alongside `global`.
+    #[serde(default)]
+    pub models: Option<Vec<ModelUsageStats>>,
+    /// Per-provider breakdown, alongside `global`.
+    #[serde(default)]
+    pub providers: Option<Vec<ProviderUsageStats>>,
 }

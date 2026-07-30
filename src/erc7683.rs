@@ -8,8 +8,8 @@
 //!
 //! Order state machine: `Open → AwaitingProof → Settled / Refunded /
 //! ForceRefundEligible`. The settler precompiles, EIP-712 verification,
-//! escrow integration, gossipsub indexing, and bridge-adapter glue land
-//! in subsequent waves alongside their respective subsystems.
+//! escrow integration, gossipsub indexing, and bridge-adapter glue are
+//! built alongside their respective subsystems.
 
 use crate::error::SdkResult;
 use crate::rpc::RpcClient;

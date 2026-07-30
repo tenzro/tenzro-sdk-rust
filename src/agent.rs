@@ -493,6 +493,25 @@ impl AgentClient {
             .await
     }
 
+    /// List every capability registered on this node, with the number of
+    /// agents claiming it, the number of attestations backing those claims,
+    /// and the claiming agent IDs.
+    ///
+    /// This is the discovery step for composing work across agents: list what
+    /// the node can route, then narrow with
+    /// [`Self::get_capability_attestations`] or pick a worker with
+    /// [`Self::find_best_agent_for_capability`].
+    ///
+    /// Returns `{capabilities: [...], total, truncated,
+    /// rejected_attestation_count}`. A non-zero `rejected_attestation_count`
+    /// means the registry has refused attestations since boot — signature
+    /// mismatch or malformed payload.
+    pub async fn list_capabilities(&self) -> SdkResult<serde_json::Value> {
+        self.rpc
+            .call("tenzro_listCapabilities", serde_json::json!({}))
+            .await
+    }
+
     /// Fetch every capability attestation registered on this node for
     /// `capability`. `capability` accepts the same short-form tags as
     /// [`Self::register`] (`"nlp"`, `"vision"`, `"code"`, `"data"`,

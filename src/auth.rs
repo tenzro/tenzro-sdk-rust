@@ -209,17 +209,25 @@ impl AuthClient {
     /// Decide a pending approval — either `"approved"` or `"denied"`. Only
     /// the recorded approver DID may decide; mismatched approvers are
     /// rejected with JSON-RPC error code `-32001` (forbidden).
+    ///
+    /// `deny_reason` is recorded on a denial and returned to the requesting
+    /// agent when it retries, so the agent can act on why it was refused.
+    /// It is ignored for an approval.
     pub async fn decide_approval(
         &self,
         approval_id: &str,
         decision: &str,
         approver_did: &str,
+        deny_reason: Option<&str>,
     ) -> SdkResult<ApprovalDecision> {
-        let params = serde_json::json!({
+        let mut params = serde_json::json!({
             "approval_id": approval_id,
             "decision": decision,
             "approver_did": approver_did,
         });
+        if let Some(reason) = deny_reason {
+            params["deny_reason"] = serde_json::Value::String(reason.to_string());
+        }
         self.rpc.call("tenzro_decideApproval", params).await
     }
 
@@ -417,6 +425,10 @@ pub struct ApprovalRecord {
     /// Decision timestamp (Unix epoch, ms). `None` while still pending.
     #[serde(default)]
     pub decided_at_ms: Option<u64>,
+    /// Approver's explanation for a denial, surfaced to the requesting
+    /// agent when it retries so it can act on the reason.
+    #[serde(default)]
+    pub deny_reason: Option<String>,
     /// Short human-readable summary of the request.
     #[serde(default)]
     pub summary: String,
@@ -497,7 +509,8 @@ pub struct OAuthDiscovery {
     pub dpop_signing_alg_values_supported: Vec<String>,
     /// RFC 9396 RAR `type` values the AS recognises:
     /// `transfer`, `create_escrow`, `discharge_escrow`, `inference`,
-    /// `stake`, `vote`, `contract`, `register_identity`.
+    /// `stake`, `vote`, `contract`, `register_identity`,
+    /// `resource_invocation`.
     pub authorization_details_types_supported: Vec<String>,
     /// AAP claim names the AS issues — `aap_agent`, `aap_task`,
     /// `aap_capabilities`, `aap_oversight`, `aap_delegation`,

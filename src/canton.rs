@@ -30,18 +30,56 @@ use std::sync::Arc;
 /// for domain in &domains.domains {
 ///     println!("Domain: {} ({})", domain.id, domain.name);
 /// }
+///
+/// // Pin calls to one Canton network when the key authorizes several.
+/// let mainnet = client.canton().on_network("mainnet");
+/// let health = mainnet.health().await?;
 /// # Ok(())
 /// # }
 /// ```
 #[derive(Clone)]
 pub struct CantonClient {
     rpc: Arc<RpcClient>,
+    network: Option<String>,
 }
 
 impl CantonClient {
     /// Creates a new Canton client
     pub(crate) fn new(rpc: Arc<RpcClient>) -> Self {
-        Self { rpc }
+        Self { rpc, network: None }
+    }
+
+    /// Pins every call on the returned client to one Canton network —
+    /// `"devnet"` or `"mainnet"`.
+    ///
+    /// Only needed when the presenting API key authorizes more than one
+    /// network: the node resolves a single-network key on its own, and
+    /// refuses a multi-network key that names none. Naming a network the
+    /// key does not authorize is refused with `-32004`.
+    pub fn on_network(&self, network: impl Into<String>) -> Self {
+        Self {
+            rpc: self.rpc.clone(),
+            network: Some(network.into()),
+        }
+    }
+
+    /// Dispatches a Canton RPC, injecting the pinned `canton_network`
+    /// when one is set. Every method in this module routes through here
+    /// so network selection cannot be missed on a newly added method.
+    async fn call<T: serde::de::DeserializeOwned>(
+        &self,
+        method: &str,
+        mut params: serde_json::Value,
+    ) -> SdkResult<T> {
+        if let Some(net) = &self.network
+            && let serde_json::Value::Object(obj) = &mut params
+        {
+            obj.insert(
+                "canton_network".to_string(),
+                serde_json::Value::String(net.clone()),
+            );
+        }
+        self.rpc.call(method, params).await
     }
 
     /// Lists configured Canton synchronizer domains on this node
@@ -50,8 +88,7 @@ impl CantonClient {
     /// not enabled the call still succeeds with `enabled: false` and an empty
     /// `domains` array — callers should check `enabled` before proceeding.
     pub async fn list_domains(&self) -> SdkResult<CantonDomainList> {
-        self.rpc
-            .call("tenzro_listCantonDomains", serde_json::json!({}))
+        self.call("tenzro_listCantonDomains", serde_json::json!({}))
             .await
     }
 
@@ -75,12 +112,11 @@ impl CantonClient {
         if let Some(filter) = query.query {
             params.insert("query".to_string(), filter);
         }
-        self.rpc
-            .call(
-                "tenzro_listDamlContracts",
-                serde_json::Value::Object(params),
-            )
-            .await
+        self.call(
+            "tenzro_listDamlContracts",
+            serde_json::Value::Object(params),
+        )
+        .await
     }
 
     /// Submits a DAML `create` command on the configured Canton domain.
@@ -107,7 +143,7 @@ impl CantonClient {
         if let Some(party) = act_as {
             params["act_as"] = serde_json::Value::String(party.to_string());
         }
-        self.rpc.call("tenzro_submitDamlCommand", params).await
+        self.call("tenzro_submitDamlCommand", params).await
     }
 
     /// Submits a DAML `exercise` command on an existing contract.
@@ -132,7 +168,73 @@ impl CantonClient {
         if let Some(party) = act_as {
             params["act_as"] = serde_json::Value::String(party.to_string());
         }
-        self.rpc.call("tenzro_submitDamlCommand", params).await
+        self.call("tenzro_submitDamlCommand", params).await
+    }
+
+    /// Submits a DAML `create` command bound to an AP2 mandate pair.
+    ///
+    /// The node validates `mandate.checkout` against
+    /// `mandate.payment` with delegation enforcement on — the AP2
+    /// cart invariants, the signer's TDIP `DelegationScope`, and the
+    /// runtime spending policy all have to admit the amount before
+    /// the DAML command reaches the participant. Canton's own
+    /// `AuthService` is the second gate: the key's Canton user still
+    /// needs `CanActAs` on the submitting party.
+    ///
+    /// Use this instead of [`create_contract`](Self::create_contract)
+    /// when an autonomous agent is writing to Canton on a
+    /// controller's authority, so the ledger write and the mandate
+    /// that authorized it are recorded together.
+    pub async fn create_contract_with_mandate(
+        &self,
+        mandate: &CantonMandate,
+        template_id: &str,
+        create_arguments: serde_json::Value,
+        act_as: Option<&str>,
+    ) -> SdkResult<MandateSubmitReceipt> {
+        let mut params = serde_json::json!({
+            "mandate": {
+                "checkout": mandate.checkout,
+                "payment": mandate.payment,
+            },
+            "command_type": "create",
+            "template_id": template_id,
+            "create_arguments": create_arguments,
+        });
+        if let Some(party) = act_as {
+            params["act_as"] = serde_json::Value::String(party.to_string());
+        }
+        self.call("tenzro_canton_submitWithMandate", params).await
+    }
+
+    /// Submits a DAML `exercise` command bound to an AP2 mandate
+    /// pair. See
+    /// [`create_contract_with_mandate`](Self::create_contract_with_mandate)
+    /// for the validation order.
+    pub async fn exercise_choice_with_mandate(
+        &self,
+        mandate: &CantonMandate,
+        template_id: &str,
+        contract_id: &str,
+        choice: &str,
+        choice_argument: serde_json::Value,
+        act_as: Option<&str>,
+    ) -> SdkResult<MandateSubmitReceipt> {
+        let mut params = serde_json::json!({
+            "mandate": {
+                "checkout": mandate.checkout,
+                "payment": mandate.payment,
+            },
+            "command_type": "exercise",
+            "template_id": template_id,
+            "contract_id": contract_id,
+            "choice": choice,
+            "choice_argument": choice_argument,
+        });
+        if let Some(party) = act_as {
+            params["act_as"] = serde_json::Value::String(party.to_string());
+        }
+        self.call("tenzro_canton_submitWithMandate", params).await
     }
 
     /// Allocate a new party on the participant via `POST /v2/parties`.
@@ -154,10 +256,12 @@ impl CantonClient {
             serde_json::Value::String(party_id_hint.to_string()),
         );
         if let Some(d) = display_name {
-            params.insert("display_name".into(), serde_json::Value::String(d.to_string()));
+            params.insert(
+                "display_name".into(),
+                serde_json::Value::String(d.to_string()),
+            );
         }
-        self.rpc
-            .call("tenzro_allocateParty", serde_json::Value::Object(params))
+        self.call("tenzro_allocateParty", serde_json::Value::Object(params))
             .await
     }
 
@@ -193,26 +297,22 @@ impl CantonClient {
                 serde_json::Value::String(idp.to_string()),
             );
         }
-        self.rpc
-            .call(
-                "tenzro_canton_grantUserRights",
-                serde_json::Value::Object(params),
-            )
-            .await
+        self.call(
+            "tenzro_canton_grantUserRights",
+            serde_json::Value::Object(params),
+        )
+        .await
     }
 
     /// List the rights granted to a Canton user
     /// (`GET /v2/users/{userId}/rights`). Pass `None` to list rights
     /// for the OAuth principal's own user.
-    pub async fn list_user_rights(
-        &self,
-        user_id: Option<&str>,
-    ) -> SdkResult<serde_json::Value> {
+    pub async fn list_user_rights(&self, user_id: Option<&str>) -> SdkResult<serde_json::Value> {
         let params = match user_id {
             Some(u) => serde_json::json!({ "user_id": u }),
             None => serde_json::json!({}),
         };
-        self.rpc.call("tenzro_canton_listUserRights", params).await
+        self.call("tenzro_canton_listUserRights", params).await
     }
 
     /// Subject self-read: returns the Canton call aggregates for the
@@ -224,8 +324,7 @@ impl CantonClient {
     /// submitted, and which methods am I hitting?" without operator
     /// help.
     pub async fn get_my_analytics(&self) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call("tenzro_canton_getMyAnalytics", serde_json::json!({}))
+        self.call("tenzro_canton_getMyAnalytics", serde_json::json!({}))
             .await
     }
 
@@ -241,9 +340,23 @@ impl CantonClient {
             Some(k) => serde_json::json!({ "key_id": k }),
             None => serde_json::json!({}),
         };
-        self.rpc
-            .call("tenzro_canton_listApiKeyAnalytics", params)
-            .await
+        self.call("tenzro_canton_listApiKeyAnalytics", params).await
+    }
+
+    /// Operator admin-read: collapses the per-tenant aggregates into
+    /// buckets. `group_by` accepts `"subject"` (the default — labels
+    /// buckets with the API key's subject) or `"key_id"` (labels with
+    /// the raw key id). Admin-token-gated at the node; non-admin
+    /// callers see `-32001`.
+    pub async fn aggregate_analytics(
+        &self,
+        group_by: Option<&str>,
+    ) -> SdkResult<AggregateAnalytics> {
+        let params = match group_by {
+            Some(g) => serde_json::json!({ "group_by": g }),
+            None => serde_json::json!({}),
+        };
+        self.call("tenzro_canton_aggregateAnalytics", params).await
     }
 
     // ── Canton 3.5+ JSON Ledger API extension methods ──
@@ -252,76 +365,83 @@ impl CantonClient {
     /// `POST /v2/packages`. `dar_bytes` is the raw DAR file bytes; the
     /// node base64-encodes them on the way out.
     pub async fn upload_dar(&self, dar_bytes: &[u8]) -> SdkResult<serde_json::Value> {
-        use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
+        use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
         let b64 = B64.encode(dar_bytes);
-        self.rpc
-            .call(
-                "tenzro_canton_uploadDar",
-                serde_json::json!({ "dar_content_base64": b64 }),
-            )
-            .await
+        self.call(
+            "tenzro_canton_uploadDar",
+            serde_json::json!({ "dar_content_base64": b64 }),
+        )
+        .await
     }
 
     /// List every party known to the participant. Note: on the Tenzro
     /// DevNet the `daml_ledger_api` scope may not grant read access to
     /// the party registry; expect `{"partyDetails":[]}` in that case.
     pub async fn list_parties(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_canton_listParties", serde_json::json!({})).await
+        self.call("tenzro_canton_listParties", serde_json::json!({}))
+            .await
     }
 
     /// Combined health probe: `/livez`, `/readyz`, `/v2/version`.
     /// Returns `{alive, ready, ready_detail, version}` where `version`
     /// carries Canton CIP feature flags when reachable.
     pub async fn health(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_canton_health", serde_json::json!({})).await
+        self.call("tenzro_canton_health", serde_json::json!({}))
+            .await
     }
 
     /// Returns participant version + CIP feature flags via
     /// `GET /v2/version`.
     pub async fn version(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_canton_version", serde_json::json!({})).await
+        self.call("tenzro_canton_version", serde_json::json!({}))
+            .await
     }
 
     /// Fetch a Canton transaction tree by update id (hex string).
     pub async fn get_transaction(&self, update_id: &str) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call(
-                "tenzro_canton_getTransaction",
-                serde_json::json!({ "update_id": update_id }),
-            )
-            .await
+        self.call(
+            "tenzro_canton_getTransaction",
+            serde_json::json!({ "update_id": update_id }),
+        )
+        .await
     }
 
     /// List every DAML package installed on the participant.
     pub async fn list_packages(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_canton_listPackages", serde_json::json!({})).await
+        self.call("tenzro_canton_listPackages", serde_json::json!({}))
+            .await
     }
 
     /// Returns the Canton Coin (CIP-56) balance for the participant's
     /// party by summing every `Splice.Amulet:Amulet` contract the
     /// party is a stakeholder on.
     pub async fn canton_coin_balance(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_canton_coinBalance", serde_json::json!({})).await
+        self.call("tenzro_canton_coinBalance", serde_json::json!({}))
+            .await
     }
 
     /// Returns the participant's Canton fee schedule sourced from the
     /// latest `Splice.AmuletRules:AmuletRules` contract.
     pub async fn fee_schedule(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_canton_feeSchedule", serde_json::json!({})).await
+        self.call("tenzro_canton_feeSchedule", serde_json::json!({}))
+            .await
     }
 
     /// Returns the synchronizers the participant's party is currently
     /// connected to.
     pub async fn connected_synchronizers(&self) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call("tenzro_canton_connectedSynchronizers", serde_json::json!({}))
-            .await
+        self.call(
+            "tenzro_canton_connectedSynchronizers",
+            serde_json::json!({}),
+        )
+        .await
     }
 
     /// Returns the Canton user record for the calling principal via
     /// CIP-26 User Management.
     pub async fn get_my_user(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_canton_getMyUser", serde_json::json!({})).await
+        self.call("tenzro_canton_getMyUser", serde_json::json!({}))
+            .await
     }
 
     /// Watch active contracts for a specific party
@@ -340,16 +460,15 @@ impl CantonClient {
         &self,
         party: &str,
         template_ids: &[&str],
-    ) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call(
-                "tenzro_canton_watchParty",
-                serde_json::json!({
-                    "party": party,
-                    "template_ids": template_ids,
-                }),
-            )
-            .await
+    ) -> SdkResult<WatchPartySnapshot> {
+        self.call(
+            "tenzro_canton_watchParty",
+            serde_json::json!({
+                "party": party,
+                "template_ids": template_ids,
+            }),
+        )
+        .await
     }
 
     /// Operator-only: register a per-tenant Canton
@@ -367,25 +486,23 @@ impl CantonClient {
         jwks_url: &str,
         audience: &str,
     ) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call(
-                "tenzro_canton_createIdp",
-                serde_json::json!({
-                    "identity_provider_id": identity_provider_id,
-                    "issuer_url": issuer_url,
-                    "jwks_url": jwks_url,
-                    "audience": audience,
-                }),
-            )
-            .await
+        self.call(
+            "tenzro_canton_createIdp",
+            serde_json::json!({
+                "identity_provider_id": identity_provider_id,
+                "issuer_url": issuer_url,
+                "jwks_url": jwks_url,
+                "audience": audience,
+            }),
+        )
+        .await
     }
 
     /// Operator-only: list every Canton IdentityProviderConfig the
     /// participant is configured against (Stage 2.b roster).
     /// Admin-token-gated.
     pub async fn list_idps(&self) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call("tenzro_canton_listIdps", serde_json::json!({}))
+        self.call("tenzro_canton_listIdps", serde_json::json!({}))
             .await
     }
 
@@ -394,14 +511,13 @@ impl CantonClient {
     /// migrated — Canton refuses to delete an IDP that has live
     /// users. Admin-token-gated.
     pub async fn delete_idp(&self, identity_provider_id: &str) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call(
-                "tenzro_canton_deleteIdp",
-                serde_json::json!({
-                    "identity_provider_id": identity_provider_id,
-                }),
-            )
-            .await
+        self.call(
+            "tenzro_canton_deleteIdp",
+            serde_json::json!({
+                "identity_provider_id": identity_provider_id,
+            }),
+        )
+        .await
     }
 
     /// Operator-only: mirror a Tenzro workflow into a Canton
@@ -414,15 +530,14 @@ impl CantonClient {
         workflow_id: &str,
         synchronizer_id: &str,
     ) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call(
-                "tenzro_mirrorWorkflowToCanton",
-                serde_json::json!({
-                    "workflow_id": workflow_id,
-                    "synchronizer_id": synchronizer_id,
-                }),
-            )
-            .await
+        self.call(
+            "tenzro_mirrorWorkflowToCanton",
+            serde_json::json!({
+                "workflow_id": workflow_id,
+                "synchronizer_id": synchronizer_id,
+            }),
+        )
+        .await
     }
 
     /// Operator-only: mirror an Obligation under an already-mirrored
@@ -434,15 +549,14 @@ impl CantonClient {
         obligation_id: &str,
         parent_contract_id: &str,
     ) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call(
-                "tenzro_mirrorObligationToCanton",
-                serde_json::json!({
-                    "obligation_id": obligation_id,
-                    "parent_contract_id": parent_contract_id,
-                }),
-            )
-            .await
+        self.call(
+            "tenzro_mirrorObligationToCanton",
+            serde_json::json!({
+                "obligation_id": obligation_id,
+                "parent_contract_id": parent_contract_id,
+            }),
+        )
+        .await
     }
 }
 
@@ -562,4 +676,76 @@ pub struct DamlCommandResult {
     /// Ledger events produced by the command (for exercise commands)
     #[serde(default)]
     pub events: Option<serde_json::Value>,
+}
+
+/// AP2 mandate pair authorizing a Canton write.
+///
+/// Both halves are verifiable digital credentials: `checkout` is the
+/// cart mandate the controller signed, `payment` is the payment
+/// mandate the agent signed against it. The node cross-checks them
+/// before touching the participant.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CantonMandate {
+    /// Signed cart mandate (AP2 `checkout_vdc`)
+    pub checkout: serde_json::Value,
+    /// Signed payment mandate (AP2 `payment_vdc`)
+    pub payment: serde_json::Value,
+}
+
+/// Result from a mandate-bound DAML submission: the AP2 validation
+/// receipt paired with the ledger outcome.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MandateSubmitReceipt {
+    /// Mandate validation receipt (signer DIDs, amount, policy verdict)
+    #[serde(default)]
+    pub ap2_receipt: serde_json::Value,
+    /// Ledger result for the submitted DAML command
+    pub canton_receipt: DamlCommandResult,
+}
+
+/// Active-contracts snapshot for a single party, as returned by
+/// [`CantonClient::watch_party`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WatchPartySnapshot {
+    /// Fully-qualified party the snapshot was taken for
+    #[serde(default)]
+    pub party: String,
+    /// Template ids the snapshot was filtered to
+    #[serde(default)]
+    pub template_ids: Vec<String>,
+    /// Contracts active at the participant's current ledger offset
+    #[serde(default)]
+    pub active_contracts: serde_json::Value,
+    /// Number of contracts in `active_contracts`
+    #[serde(default)]
+    pub count: usize,
+}
+
+/// Per-tenant Canton call counters collapsed into buckets, as returned
+/// by [`CantonClient::aggregate_analytics`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AggregateAnalytics {
+    /// `"subject"` or `"key_id"` — what the bucket keys name
+    #[serde(default)]
+    pub group_by: String,
+    /// One bucket per distinct key, sorted by `last_called_at` descending
+    #[serde(default)]
+    pub buckets: Vec<AnalyticsBucket>,
+    /// Number of per-tenant rows that went into the buckets
+    #[serde(default)]
+    pub row_count: usize,
+}
+
+/// One bucket of [`AggregateAnalytics`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AnalyticsBucket {
+    /// Subject or key id, per the enclosing `group_by`
+    #[serde(default)]
+    pub key: String,
+    /// Canton calls attributed to this bucket
+    #[serde(default)]
+    pub total_calls: u64,
+    /// Unix millis of the most recent call in this bucket
+    #[serde(default)]
+    pub last_called_at: i64,
 }

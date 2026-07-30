@@ -275,7 +275,7 @@ impl Ap2Client {
 
     // ─── AP2 Mandate Signing + Verification (Google AP2 spec) ────────────
 
-    /// Signs an AP2 Intent or Cart mandate via the auth-bound wallet's
+    /// Signs an AP2 Checkout or Payment mandate via the auth-bound wallet's
     /// Ed25519 key, returning a verified `Vdc` envelope.
     ///
     /// The node builds the canonical AP2 v0.2 preimage internally and signs
@@ -285,14 +285,14 @@ impl Ap2Client {
     ///
     /// # Auth
     /// DPoP+JWT mandatory. The wallet must be Ed25519. `signer_did` MUST
-    /// match the controller of the auth-bound wallet (principal for intent,
-    /// agent for cart).
+    /// match the controller of the auth-bound wallet (principal for checkout,
+    /// agent for payment).
     ///
     /// # Arguments
     ///
-    /// * `mandate_kind` - `"intent"` or `"cart"`
-    /// * `mandate` - the full IntentMandate or CartMandate JSON
-    /// * `signer_did` - signer DID (principal for intent, agent for cart)
+    /// * `mandate_kind` - `"checkout"` or `"payment"`
+    /// * `mandate` - the full CheckoutMandate or PaymentMandate JSON
+    /// * `signer_did` - signer DID (principal for checkout, agent for payment)
     pub async fn sign_mandate(
         &self,
         mandate_kind: &str,
@@ -313,7 +313,7 @@ impl Ap2Client {
 
     /// Verifies a single AP2 mandate (Verifiable Digital Credential)
     ///
-    /// Checks the VDC proof, issuer, and schema for Intent, Cart, or Payment
+    /// Checks the VDC proof, issuer, and schema for Checkout and Payment
     /// mandates per Google's AP2 specification.
     ///
     /// # Arguments
@@ -328,34 +328,35 @@ impl Ap2Client {
             .await
     }
 
-    /// Validates an AP2 Intent+Cart mandate pair for consistency
+    /// Validates an AP2 Checkout+Payment mandate pair for consistency
     ///
-    /// Ensures the cart references the intent, amounts/items match the intent's
-    /// constraints, and both VDCs verify. When `enforce_delegation` is true,
-    /// additionally cross-checks the agent's TDIP `DelegationScope` against
-    /// the cart total via `IdentityRegistry::enforce_operation(agent_did,
-    /// "payment", total)`. This is the AP2 + TDIP gate: AP2 authorizes the
-    /// principal-signed mandate; TDIP authorizes the agent's broader
-    /// operating envelope. Both must admit the cart.
+    /// Ensures the payment mandate references the checkout mandate,
+    /// amounts/items match the checkout constraints, and both VDCs verify.
+    /// When `enforce_delegation` is true, additionally cross-checks the
+    /// agent's TDIP `DelegationScope` against the checkout total via
+    /// `IdentityRegistry::enforce_operation(agent_did, "payment", total)`.
+    /// This is the AP2 + TDIP gate: AP2 authorizes the principal-signed
+    /// mandate; TDIP authorizes the agent's broader operating envelope. Both
+    /// must admit the checkout.
     ///
     /// # Arguments
     ///
-    /// * `intent_vdc` - The principal-signed IntentMandate VDC.
-    /// * `cart_vdc` - The agent-signed CartMandate VDC.
+    /// * `checkout_vdc` - The principal-signed CheckoutMandate VDC.
+    /// * `payment_vdc` - The agent-signed PaymentMandate VDC.
     /// * `enforce_delegation` - If true, run the TDIP delegation gate after
     ///   AP2 validation succeeds. Pass `false` for AP2-only validation.
     pub async fn validate_mandate_pair(
         &self,
-        intent_vdc: serde_json::Value,
-        cart_vdc: serde_json::Value,
+        checkout_vdc: serde_json::Value,
+        payment_vdc: serde_json::Value,
         enforce_delegation: bool,
     ) -> SdkResult<Ap2MandatePairValidation> {
         self.rpc
             .call(
                 "tenzro_ap2ValidateMandatePair",
                 serde_json::json!([{
-                    "intent_vdc": intent_vdc,
-                    "cart_vdc": cart_vdc,
+                    "checkout_vdc": checkout_vdc,
+                    "payment_vdc": payment_vdc,
                     "enforce_delegation": enforce_delegation,
                 }]),
             )
@@ -371,7 +372,7 @@ impl Ap2Client {
 
     /// Lists the persisted AP2 mandates authorized by a controller DID
     /// (`tenzro_listMandates`). Each record captures the validated
-    /// intent/cart pair — amounts, asset, chain, merchant, expiry, and
+    /// checkout/payment pair — amounts, asset, chain, merchant, expiry, and
     /// the stored checkout/payment VDCs — so a controller can audit what
     /// its agents were authorized to spend.
     pub async fn list_mandates(
@@ -416,7 +417,7 @@ pub struct Ap2MandateRecord {
     /// Per-mandate spend ceiling as a decimal string.
     #[serde(default)]
     pub max_amount: String,
-    /// Cart total as a decimal string.
+    /// Payment total as a decimal string.
     #[serde(default)]
     pub total_amount: String,
     #[serde(default)]
@@ -498,45 +499,45 @@ pub struct CancelResult {
     pub refunded: u64,
 }
 
-/// Result of verifying a single AP2 mandate (Intent / Cart / Payment VDC).
+/// Result of verifying a single AP2 mandate (Checkout / Payment VDC).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Ap2MandateVerification {
     /// Whether the VDC proof is valid
     #[serde(default)]
     pub valid: bool,
-    /// Mandate type: "Intent" | "Cart" | "Payment"
+    /// Mandate id carried by the VDC (set on success)
     #[serde(default)]
-    pub mandate_type: String,
-    /// Issuer DID
+    pub mandate_id: Option<String>,
+    /// Mandate kind: "checkout" | "payment" (set on success)
     #[serde(default)]
-    pub issuer: String,
-    /// Subject DID (agent/merchant)
+    pub kind: Option<String>,
+    /// DID that signed the VDC (set on success)
     #[serde(default)]
-    pub subject: String,
-    /// Expiration timestamp (Unix seconds)
+    pub signer_did: Option<String>,
+    /// Signature algorithm the VDC was signed under (set on success)
     #[serde(default)]
-    pub expires_at: u64,
+    pub alg: Option<String>,
     /// Reason for failure if `valid` is false
     #[serde(default)]
     pub error: Option<String>,
 }
 
-/// Result of validating an Intent+Cart mandate pair.
+/// Result of validating a Checkout+Payment mandate pair.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Ap2MandatePairValidation {
     /// Whether the pair is mutually consistent and both VDCs verify
     #[serde(default)]
     pub valid: bool,
-    /// Mandate id of the intent VDC (set on success)
+    /// Mandate id of the checkout VDC (set on success)
     #[serde(default)]
-    pub intent_mandate_id: Option<String>,
-    /// Mandate id of the cart VDC (set on success)
+    pub checkout_mandate_id: Option<String>,
+    /// Mandate id of the payment VDC (set on success)
     #[serde(default)]
-    pub cart_mandate_id: Option<String>,
-    /// Principal DID (intent signer, set on success)
+    pub payment_mandate_id: Option<String>,
+    /// Principal DID (checkout signer, set on success)
     #[serde(default)]
     pub principal_did: Option<String>,
-    /// Agent DID (cart signer, set on success)
+    /// Agent DID (payment signer, set on success)
     #[serde(default)]
     pub agent_did: Option<String>,
     /// Whether the TDIP delegation gate ran in addition to AP2 validation.
@@ -554,13 +555,37 @@ pub struct Ap2ProtocolInfo {
     /// AP2 protocol version
     #[serde(default)]
     pub version: String,
-    /// Supported mandate types (e.g. ["Intent", "Cart", "Payment"])
+    /// Algorithm mandates are signed under (e.g. "ed25519")
     #[serde(default)]
-    pub supported_mandate_types: Vec<String>,
-    /// Supported VC formats (e.g. ["jwt_vc", "ldp_vc"])
+    pub signing_alg: String,
+    /// Supported mandate kinds (`["checkout", "payment"]`)
     #[serde(default)]
-    pub supported_vc_formats: Vec<String>,
-    /// Recognized issuer DID methods (e.g. ["did:tenzro", "did:web"])
+    pub mandate_kinds: Vec<String>,
+    /// Recognized `vct` claim values (e.g. `["mandate.checkout.1", …]`)
     #[serde(default)]
-    pub supported_did_methods: Vec<String>,
+    pub vct_claims: Vec<String>,
+    /// Supported presence modes (`["human_present", "human_not_present"]`)
+    #[serde(default)]
+    pub presence_modes: Vec<String>,
+    /// Accepted `cnf` key-binding forms (`["jwk", "did"]`)
+    #[serde(default)]
+    pub cnf_forms: Vec<String>,
+    /// How each `cnf` form is enforced, keyed by form
+    #[serde(default)]
+    pub cnf_enforcement: serde_json::Value,
+    /// Ceilings applied during mandate-pair validation, outermost first
+    #[serde(default)]
+    pub ceilings: Vec<String>,
+    /// Stripe SPT ceiling trigger, checks, and resolver
+    #[serde(default)]
+    pub spt_enforcement: serde_json::Value,
+    /// On-chain escrow ceiling trigger, checks, and selectors
+    #[serde(default)]
+    pub escrow_enforcement: serde_json::Value,
+    /// Agent-bond violation reporting flow and recognized violation kinds
+    #[serde(default)]
+    pub agent_bond_enforcement: serde_json::Value,
+    /// Tenzro-specific mandate fields layered on top of AP2
+    #[serde(default)]
+    pub tenzro_extensions: serde_json::Value,
 }

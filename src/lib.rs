@@ -113,6 +113,7 @@ pub mod lifi;
 pub mod marketplace;
 pub mod media_gen;
 pub mod memory;
+pub mod multimodal;
 pub mod nanopayment;
 pub mod nft;
 pub mod passkey;
@@ -164,7 +165,6 @@ pub mod knowledge;
 pub mod database;
 pub mod mcp_host;
 pub mod resources;
-pub mod canton_agent;
 pub mod types;
 pub mod validator;
 pub mod wallet;
@@ -212,8 +212,8 @@ pub use api_key::{
 };
 pub use bridge::BridgeClient;
 pub use canton::{
-    CantonClient, CantonDomain, CantonDomainList, DamlCommandResult, DamlContract,
-    DamlContractsQuery, DamlContractsResponse,
+    CantonClient, CantonDomain, CantonDomainList, CantonMandate, DamlCommandResult, DamlContract,
+    DamlContractsQuery, DamlContractsResponse, MandateSubmitReceipt,
 };
 pub use ccip::{
     CcipClient, CcipExecutionState, CcipFeeQuote, CcipSendEnvelope, CcipTokenAmount,
@@ -255,8 +255,10 @@ pub use governance::{
 };
 pub use identity::{IdentityClient, IdentityInfo, IdentityType, UsernameResolution};
 pub use inference::{
-    InferenceClient, IntentParams, ModelHashList, OrchestrateRequest, OrchestrationOutcome,
-    OrchestrationStep, RouteDecision,
+    BillableTotals, BillableUnits, GenerationStats, GlobalUsageStats, InferenceClient,
+    InferenceUsage, IntentParams, ModelHashList, ModelUsageStats, OrchestrateRequest,
+    OrchestrationOutcome, OrchestrationStep, ProviderUsageStats, RouteDecision, RouteOutcome,
+    UsageRecord,
 };
 pub use hosting::{
     DeployFunctionBuilder, DeployMachineBuilder, HostingClient, PublishSiteBuilder, SiteRoute,

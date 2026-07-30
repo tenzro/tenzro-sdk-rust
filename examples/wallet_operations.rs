@@ -81,7 +81,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let from_address = address;
     let to_address = Address::zero(); // In production, use a real address
     let amount = 1000000000000000000u64; // 1.0 TNZO
-    let tx_hash = wallet.send(from_address, to_address, amount).await?;
+    let tx_hash = wallet.send(from_address, to_address, amount, None).await?;
     println!("Transaction hash: {}", tx_hash);
 
     // Self-custody send (TEE-equipped or key-holding runners).

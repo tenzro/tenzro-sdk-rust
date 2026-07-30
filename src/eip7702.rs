@@ -6,8 +6,8 @@
 //! EOA's code slot, signed by the EOA's secp256k1 key over a domain-
 //! separated preimage.
 //!
-//! This client wraps the **stateless helper RPCs** the node exposes to
-//! support 7702 tooling end-to-end:
+//! This client wraps the **stateless helper RPCs** the node exposes for
+//! 7702 tooling:
 //!
 //! - `tenzro_eip7702SigningHash` — compute the secp256k1 signing hash
 //!   over `MAGIC(0x05) || rlp([chain_id, delegate_address, nonce])`.

@@ -1,7 +1,7 @@
-//! Real-cryptography end-to-end test of `tenzro_signWithPasskey`.
+//! Full-path test of `tenzro_signWithPasskey` using live cryptography.
 //!
 //! Constructs a valid WebAuthn assertion + ML-DSA-65 signature exactly
-//! the way a real platform authenticator would, except the signing
+//! the way a hardware platform authenticator would, except the signing
 //! material is software-generated so the test can run headless.
 //!
 //! Sequence:

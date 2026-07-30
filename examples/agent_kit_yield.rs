@@ -51,6 +51,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("   Result:      {}", run_result.result);
     println!("   Status:      {}", run_result.status);
 
-    println!("\nDone. Remove dry_run to execute for real.");
+    println!("\nDone. Remove dry_run to execute against the network.");
     Ok(())
 }

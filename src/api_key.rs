@@ -69,6 +69,21 @@ impl ApiKeyClient {
                 serde_json::Value::Bool(true),
             );
         }
+        if !params.canton_networks.is_empty() {
+            body.insert(
+                "canton_networks".to_string(),
+                serde_json::Value::Array(
+                    params
+                        .canton_networks
+                        .into_iter()
+                        .map(serde_json::Value::String)
+                        .collect(),
+                ),
+            );
+        }
+        if let Some(tier) = params.tier {
+            body.insert("tier".to_string(), serde_json::Value::String(tier));
+        }
         if let Some(uid) = params.canton_user_id {
             body.insert("canton_user_id".to_string(), serde_json::Value::String(uid));
         }
@@ -82,11 +97,15 @@ impl ApiKeyClient {
         // Delegation bundle — emit fields the node parses verbatim.
         // Empty arrays are dropped so we don't ship noise on wire.
         if let Some(d) = params.delegation {
-            let push_str_array = |body: &mut serde_json::Map<String, serde_json::Value>, key: &str, v: Vec<String>| {
+            let push_str_array = |body: &mut serde_json::Map<String, serde_json::Value>,
+                                  key: &str,
+                                  v: Vec<String>| {
                 if !v.is_empty() {
                     body.insert(
                         key.to_string(),
-                        serde_json::Value::Array(v.into_iter().map(serde_json::Value::String).collect()),
+                        serde_json::Value::Array(
+                            v.into_iter().map(serde_json::Value::String).collect(),
+                        ),
                     );
                 }
             };
@@ -171,6 +190,13 @@ impl ApiKeyClient {
 
     /// List every API key belonging to the caller's own subject.
     /// Requires `TENZRO_API_KEY` in the environment.
+    ///
+    /// This is the entitlement self-read: each [`ApiKeyRecord`] carries
+    /// the scopes, tier ceiling, Canton networks, and Canton party
+    /// binding the node enforces. A row with a non-empty
+    /// `canton_networks` but `canton_user_id == None` has node access
+    /// without ledger access — it authenticates, but is bound to no
+    /// Canton party, so command submission is refused.
     pub async fn list_mine(&self) -> SdkResult<MyApiKeyList> {
         self.rpc
             .call("tenzro_listMyApiKeys", serde_json::json!({}))
@@ -205,6 +231,17 @@ pub struct CreateApiKeyParams {
     pub scopes: Vec<String>,
     /// Revocability class.
     pub class: KeyClass,
+    /// Canton networks this key may reach — `"devnet"` and/or
+    /// `"mainnet"`. Fail-closed: left empty, the key reaches no Canton
+    /// network and every canton-scoped call through it is refused. A
+    /// network is a distinct ledger with distinct parties and assets,
+    /// so there is no "all networks" default. The node refuses a
+    /// network it does not itself serve.
+    pub canton_networks: Vec<String>,
+    /// Service tier — `"free"`, `"standard"`, or `"priority"`.
+    /// Governs the per-minute request budget and whether the key may
+    /// call write methods. Defaults to `free` (read-only) server-side.
+    pub tier: Option<String>,
     /// Optional Canton User Management Service user id (e.g.
     /// `tenzro-labs@clients`). When set together with the `canton`
     /// scope, the node will automatically allocate a tenant party,
@@ -264,12 +301,18 @@ pub struct AgentDelegationParams {
 impl CreateApiKeyParams {
     /// Convenience constructor for a default `Subject`-class key with
     /// `canton` scope.
+    ///
+    /// Reaches no Canton network until you add one with
+    /// [`Self::with_canton_networks`], and is read-only until you raise
+    /// the tier with [`Self::with_tier`].
     pub fn subject(label: impl Into<String>, subject_did: impl Into<String>) -> Self {
         Self {
             label: label.into(),
             subject: Some(subject_did.into()),
             scopes: vec!["canton".to_string()],
             class: KeyClass::Subject,
+            canton_networks: Vec::new(),
+            tier: None,
             canton_user_id: None,
             auto_provision_canton: None,
             delegation: None,
@@ -277,22 +320,49 @@ impl CreateApiKeyParams {
     }
 
     /// Convenience constructor for a tenant key bound to a Canton
-    /// user id. Auto-provisions the Canton user + party + rights when
-    /// the operator submits this on a canton-enabled node.
+    /// user id on one network. Auto-provisions the Canton party + user
+    /// + rights when the operator submits this on a canton-enabled
+    /// node.
+    ///
+    /// `canton_network` is a single network (`"devnet"` or
+    /// `"mainnet"`) because provisioning allocates a party, and a party
+    /// exists on one ledger only.
     pub fn tenant_canton(
         label: impl Into<String>,
         subject_did: impl Into<String>,
         canton_user_id: impl Into<String>,
+        canton_network: impl Into<String>,
     ) -> Self {
         Self {
             label: label.into(),
             subject: Some(subject_did.into()),
             scopes: vec!["canton".to_string()],
             class: KeyClass::Subject,
+            canton_networks: vec![canton_network.into()],
+            tier: None,
             canton_user_id: Some(canton_user_id.into()),
             auto_provision_canton: None,
             delegation: None,
         }
+    }
+
+    /// Authorize the key for a set of Canton networks. Replaces any
+    /// previously set list.
+    pub fn with_canton_networks<I, S>(mut self, networks: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.canton_networks = networks.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Set the service tier — `"free"`, `"standard"`, or `"priority"`.
+    /// Anything above `free` grants write access and a larger
+    /// per-minute budget.
+    pub fn with_tier(mut self, tier: impl Into<String>) -> Self {
+        self.tier = Some(tier.into());
+        self
     }
 
     /// Attach a delegation bundle. Activates per-resource-class
@@ -348,6 +418,13 @@ pub struct CreatedApiKey {
     #[serde(default)]
     pub class: Option<String>,
     pub created_at: i64,
+    /// Service tier granted — `free`, `standard`, or `priority`.
+    #[serde(default)]
+    pub tier: Option<String>,
+    /// Canton networks this key may reach. Empty means no Canton
+    /// access; canton-scoped calls through the key are refused.
+    #[serde(default)]
+    pub canton_networks: Vec<String>,
     /// Bound Canton User Management Service user id, if any.
     #[serde(default)]
     pub canton_user_id: Option<String>,
@@ -409,6 +486,40 @@ pub struct ApiKeyRecord {
     pub scopes: Vec<String>,
     #[serde(default)]
     pub class: Option<String>,
+    /// Service tier — `free`, `standard`, or `priority`.
+    #[serde(default)]
+    pub tier: Option<String>,
+    /// Rate ceiling granted by `tier`.
+    #[serde(default)]
+    pub requests_per_minute: Option<u32>,
+    /// Whether `tier` permits write methods.
+    #[serde(default)]
+    pub allows_write: Option<bool>,
+    /// Canton networks the key may reach. Empty means no Canton access.
+    #[serde(default)]
+    pub canton_networks: Vec<String>,
+    /// Canton User Management Service user bound to this key. `None`
+    /// means the key reaches the node but cannot act as a Canton party —
+    /// node access without ledger access.
+    #[serde(default)]
+    pub canton_user_id: Option<String>,
+    /// Canton identity provider the bound user resolves in. `None` means
+    /// the participant's default provider.
+    #[serde(default)]
+    pub canton_identity_provider_id: Option<String>,
+    /// Parties this key may submit on behalf of, beyond the bound user's
+    /// primary party.
+    #[serde(default)]
+    pub can_act_as_parties: Vec<String>,
+    /// Parties this key may read as.
+    #[serde(default)]
+    pub can_read_as_parties: Vec<String>,
+    /// Template ids this key may touch. Empty means unrestricted.
+    #[serde(default)]
+    pub allowed_templates: Vec<String>,
+    /// Command names this key may issue. Empty means unrestricted.
+    #[serde(default)]
+    pub allowed_commands: Vec<String>,
     pub created_at: i64,
     #[serde(default)]
     pub revoked_at: Option<i64>,

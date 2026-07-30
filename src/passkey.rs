@@ -33,7 +33,7 @@
 //!   `security-framework` / `tss-esapi` / JNI (the `device_*`
 //!   commands implemented in `apps/tenzro-desktop/src-tauri`).
 //! - **Headless server / CLI:** software P-256 fallback (the
-//!   `SoftwareP256Authenticator` shipped here for tests and CI).
+//!   `SoftwareP256Authenticator` provided here for tests and CI).
 //!
 //! Pinning the SDK to `security-framework` would force every
 //! consumer to link macOS frameworks. Trait the boundary instead
