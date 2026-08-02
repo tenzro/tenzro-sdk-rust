@@ -301,8 +301,7 @@ pub use signer::{
 pub use skill::SkillClient;
 pub use sla::{SlaClient, SlaOutstandingProbe, SlaOutstandingProbes, SlaParams, SlaProbeIssued};
 pub use snapshot::{
-    SnapshotChunk, SnapshotChunkApplied, SnapshotClient, SnapshotList, SnapshotManifest,
-    SnapshotOfferAccepted, SnapshotSummary,
+    SnapshotChunk, SnapshotClient, SnapshotList, SnapshotManifest, SnapshotSummary,
 };
 pub use staking::StakingClient;
 pub use streaming::{

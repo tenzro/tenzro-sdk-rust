@@ -404,8 +404,8 @@ produced for a given action cannot be replayed as another.
 
 ## Removed from the JSON-RPC surface
 
-`submit_block`, `offer_snapshot`, and `apply_snapshot_chunk` are gone. They were
-peer traffic reachable over the user-facing port: `submit_block` pushed a
+`submit_block`, `offer_snapshot` and `apply_snapshot_chunk` are gone. They were peer
+traffic reachable over the user-facing port: `submit_block` pushed a
 caller-supplied block onto the *finalized* path, which by contract has already
 been through consensus and therefore verifies nothing, and the snapshot write
 half committed arbitrary key/value pairs to the live store on the strength of a
