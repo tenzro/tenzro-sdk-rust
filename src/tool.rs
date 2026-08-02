@@ -251,11 +251,7 @@ impl ToolClient {
     ///
     /// * `tool_id` - The tool to update
     /// * `params` - Update parameters (all fields optional)
-    pub async fn update(
-        &self,
-        tool_id: &str,
-        params: UpdateToolParams,
-    ) -> SdkResult<ToolInfo> {
+    pub async fn update(&self, tool_id: &str, params: UpdateToolParams) -> SdkResult<ToolInfo> {
         self.rpc
             .call(
                 "tenzro_updateTool",

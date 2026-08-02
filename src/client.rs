@@ -7,18 +7,16 @@ use crate::error::{SdkError, SdkResult};
 use crate::rpc::RpcClient;
 use crate::types::Address;
 use crate::{
-    agent::AgentClient, agent_payments::AgentPaymentClient, ap2::Ap2Client,
-    api_key::ApiKeyClient, auth::AuthClient,
-    bridge::BridgeClient, canton::CantonClient, circuit_breaker::CircuitBreakerClient,
-    compliance::ComplianceClient, contract::ContractClient, cortex::CortexClient,
-    crypto::CryptoClient,
-    custody::CustodyClient, debridge::DebridgeClient, erc7802::Erc7802Client,
-    events::EventClient, governance::GovernanceClient, identity::IdentityClient,
-    inference::InferenceClient, marketplace::MarketplaceClient, nanopayment::NanopaymentClient,
-    nft::NftClient, payment::PaymentClient, provider::ProviderClient,
-    settlement::SettlementClient, skill::SkillClient, staking::StakingClient,
-    streaming::StreamingClient, task::TaskClient, tee::TeeClient, token::TokenClient,
-    tool::ToolClient, wallet::WalletClient, zk::ZkClient,
+    agent::AgentClient, agent_payments::AgentPaymentClient, ap2::Ap2Client, api_key::ApiKeyClient,
+    auth::AuthClient, bridge::BridgeClient, canton::CantonClient,
+    circuit_breaker::CircuitBreakerClient, compliance::ComplianceClient, contract::ContractClient,
+    cortex::CortexClient, crypto::CryptoClient, custody::CustodyClient, debridge::DebridgeClient,
+    erc7802::Erc7802Client, events::EventClient, governance::GovernanceClient,
+    identity::IdentityClient, inference::InferenceClient, marketplace::MarketplaceClient,
+    nanopayment::NanopaymentClient, nft::NftClient, payment::PaymentClient,
+    provider::ProviderClient, settlement::SettlementClient, skill::SkillClient,
+    staking::StakingClient, streaming::StreamingClient, task::TaskClient, tee::TeeClient,
+    token::TokenClient, tool::ToolClient, wallet::WalletClient, zk::ZkClient,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -67,9 +65,7 @@ impl TenzroClient {
     /// }
     /// ```
     pub async fn new(endpoint: &str) -> SdkResult<Self> {
-        let config = SdkConfig::builder()
-            .endpoint(endpoint)
-            .build()?;
+        let config = SdkConfig::builder().endpoint(endpoint).build()?;
         Self::connect(config).await
     }
 
@@ -164,7 +160,10 @@ impl TenzroClient {
     pub async fn get_latest_block(&self) -> SdkResult<BlockInfo> {
         let block: BlockInfo = self
             .rpc
-            .call("tenzro_getBlock", serde_json::json!([{ "height": "latest" }]))
+            .call(
+                "tenzro_getBlock",
+                serde_json::json!([{ "height": "latest" }]),
+            )
             .await?;
         Ok(block)
     }
@@ -190,10 +189,7 @@ impl TenzroClient {
         if let Some(max) = max_results {
             params["maxResults"] = serde_json::json!(max);
         }
-        let range: BlockRange = self
-            .rpc
-            .call("tenzro_getBlockRange", params)
-            .await?;
+        let range: BlockRange = self.rpc.call("tenzro_getBlockRange", params).await?;
         Ok(range)
     }
 
@@ -223,10 +219,7 @@ impl TenzroClient {
 
     /// Gets the chain ID
     pub async fn get_chain_id(&self) -> SdkResult<u64> {
-        let hex: String = self
-            .rpc
-            .call("eth_chainId", serde_json::json!([]))
-            .await?;
+        let hex: String = self.rpc.call("eth_chainId", serde_json::json!([])).await?;
         parse_hex_u64(&hex)
     }
 
@@ -234,10 +227,7 @@ impl TenzroClient {
     /// priority tip). Tracks the EIP-1559 fee market — value adjusts ±12.5%
     /// per block based on parent gas usage vs. the 15M target.
     pub async fn gas_price(&self) -> SdkResult<u128> {
-        let hex: String = self
-            .rpc
-            .call("eth_gasPrice", serde_json::json!([]))
-            .await?;
+        let hex: String = self.rpc.call("eth_gasPrice", serde_json::json!([])).await?;
         parse_hex_u128(&hex)
     }
 
@@ -307,10 +297,7 @@ impl TenzroClient {
             tx["gas_price"] = serde_json::json!(gp);
         }
 
-        let tx_hash: String = self
-            .rpc
-            .call("tenzro_signAndSendTransaction", tx)
-            .await?;
+        let tx_hash: String = self.rpc.call("tenzro_signAndSendTransaction", tx).await?;
         Ok(tx_hash)
     }
 
@@ -528,6 +515,25 @@ impl TenzroClient {
         crate::database::DatabaseClient::new(self.rpc.clone())
     }
 
+    /// Creates an object-storage client for the `/v1/files` surface.
+    ///
+    /// Requires an API key carrying the `storage` scope; the key's subject is
+    /// the tenant who owns every file uploaded through it.
+    pub fn files(&self) -> crate::files::FilesClient {
+        crate::files::FilesClient::new(self.rpc.clone())
+    }
+
+    /// The universal gateway: discover and call any method this node serves.
+    ///
+    /// The typed clients above cover the surfaces worth a dedicated signature.
+    /// This covers the rest, so nothing the node can do is unreachable from the
+    /// SDK — and, because it enumerates the node's own registry rather than a
+    /// list compiled into this crate, it cannot fall behind a node newer than
+    /// the SDK.
+    pub fn gateway(&self) -> crate::gateway::GatewayClient {
+        crate::gateway::GatewayClient::new(self.rpc.clone())
+    }
+
     /// Creates an MCP plugin host client. Operator-only — used to
     /// populate the sealed credential vault that the plugin host
     /// references when dispatching tenant invocations to upstream MCPs.
@@ -664,12 +670,11 @@ impl TenzroClient {
         crate::sla::SlaClient::new(self.rpc.clone())
     }
 
-    /// Creates a state-sync snapshot client. Wraps `tenzro_listSnapshots`,
-    /// `tenzro_getSnapshotManifest`, `tenzro_getSnapshotChunk`,
-    /// `tenzro_offerSnapshot`, and `tenzro_applySnapshotChunk`. Callers
-    /// MUST verify a manifest's `state_root_hex` against a trusted QC
-    /// at the same height before invoking `offer_snapshot` /
-    /// `apply_snapshot_chunk`.
+    /// Creates a state-sync snapshot client. Wraps the read half of
+    /// state-sync — `tenzro_listSnapshots`, `tenzro_getSnapshotManifest`,
+    /// and `tenzro_getSnapshotChunk`. Callers MUST verify a manifest's
+    /// `state_root_hex` against a trusted QC at the same height before
+    /// applying it; the manifest attests only to its own chunks.
     pub fn snapshot(&self) -> crate::snapshot::SnapshotClient {
         crate::snapshot::SnapshotClient::new(self.rpc.clone())
     }
@@ -905,34 +910,58 @@ impl TenzroClient {
     /// distinguish "not yet finalized" from "unknown hash" (the RPC returns
     /// `null` only when the hash is unknown to both storage and mempool).
     pub async fn get_transaction(&self, hash: &str) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_getTransaction", serde_json::json!([hash])).await
+        self.rpc
+            .call("tenzro_getTransaction", serde_json::json!([hash]))
+            .await
     }
 
     /// Checks if the node is syncing
     pub async fn syncing(&self) -> SdkResult<bool> {
-        let result: serde_json::Value = self.rpc.call("tenzro_syncing", serde_json::json!([])).await?;
-        Ok(result.get("syncing").and_then(|v| v.as_bool()).unwrap_or(false))
+        let result: serde_json::Value = self
+            .rpc
+            .call("tenzro_syncing", serde_json::json!([]))
+            .await?;
+        Ok(result
+            .get("syncing")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false))
     }
 
     /// Gets the finalized block height
     pub async fn get_finalized_block(&self) -> SdkResult<u64> {
-        let hex: String = self.rpc.call("tenzro_getFinalizedBlock", serde_json::json!([])).await?;
+        let hex: String = self
+            .rpc
+            .call("tenzro_getFinalizedBlock", serde_json::json!([]))
+            .await?;
         parse_hex_u64(&hex)
     }
 
     /// Exports the node configuration
     pub async fn export_config(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_exportConfig", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_exportConfig", serde_json::json!([]))
+            .await
     }
 
     /// Gets transaction history for an address
-    pub async fn get_transaction_history(&self, address: &str, limit: Option<u32>) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_getTransactionHistory", serde_json::json!([{"address": address, "limit": limit}])).await
+    pub async fn get_transaction_history(
+        &self,
+        address: &str,
+        limit: Option<u32>,
+    ) -> SdkResult<serde_json::Value> {
+        self.rpc
+            .call(
+                "tenzro_getTransactionHistory",
+                serde_json::json!([{"address": address, "limit": limit}]),
+            )
+            .await
     }
 
     /// Lists all accounts
     pub async fn list_accounts(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_listAccounts", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_listAccounts", serde_json::json!([]))
+            .await
     }
 }
 

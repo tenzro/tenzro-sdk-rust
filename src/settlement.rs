@@ -162,7 +162,7 @@ impl SettlementClient {
                 return Err(crate::error::SdkError::InvalidParameter(format!(
                     "unsupported release condition '{}': use timeout|provider|consumer|both|verifier|custom",
                     other
-                )))
+                )));
             }
         };
 
@@ -259,11 +259,7 @@ impl SettlementClient {
     /// escrow must be expired (or use `Timeout` / `Custom` release
     /// conditions); refunding before expiry on a non-`Timeout` escrow is
     /// rejected with `EscrowNotExpired`.
-    pub async fn refund_escrow(
-        &self,
-        payer: &str,
-        escrow_id: [u8; 32],
-    ) -> SdkResult<String> {
+    pub async fn refund_escrow(&self, payer: &str, escrow_id: [u8; 32]) -> SdkResult<String> {
         let (nonce, chain_id) = self.fetch_nonce_and_chain_id(payer).await;
         let tx_type = serde_json::json!({
             "type": "RefundEscrow",
@@ -404,10 +400,7 @@ impl SettlementClient {
     /// `ChannelDispute` record (challenger, evidence blobs, status,
     /// opened_at / timeout_at / resolved_at, resolution). Returns
     /// JSON-RPC `-32004` if no dispute with that id exists.
-    pub async fn get_dispute(
-        &self,
-        dispute_id: impl Into<String>,
-    ) -> SdkResult<serde_json::Value> {
+    pub async fn get_dispute(&self, dispute_id: impl Into<String>) -> SdkResult<serde_json::Value> {
         let dispute_id: String = dispute_id.into();
         self.rpc
             .call(

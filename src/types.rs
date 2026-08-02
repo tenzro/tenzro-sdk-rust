@@ -247,6 +247,9 @@ pub struct ServingProfile {
     /// Min-p cutoff (0.0 = disabled).
     #[serde(default)]
     pub min_p: f32,
+    /// Presence penalty (0.0 = disabled).
+    #[serde(default)]
+    pub presence_penalty: f32,
     /// Whether the chat template (`--jinja`) is required for correct output.
     #[serde(default)]
     pub jinja_required: bool,

@@ -34,7 +34,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let decision = inference.route_intent(&route_params).await?;
     println!("Chosen model: {}", decision.model_id);
     println!("Tier: {}", decision.tier);
-    println!("Estimated cost: {} TNZO (smallest unit)", decision.estimated_cost);
+    println!(
+        "Estimated cost: {} TNZO (smallest unit)",
+        decision.estimated_cost
+    );
     println!("Fallback chain: {:?}", decision.fallback_chain);
     println!("Reason: {}\n", decision.reason);
 
@@ -47,7 +50,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ]);
     let chat = inference.chat_by_intent(&chat_params, messages).await?;
     if let Some(route) = chat.get("route") {
-        println!("Routed via: {}", route.get("model_id").and_then(|v| v.as_str()).unwrap_or("?"));
+        println!(
+            "Routed via: {}",
+            route
+                .get("model_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("?")
+        );
     }
     println!("Response: {}\n", serde_json::to_string_pretty(&chat)?);
 
@@ -62,9 +71,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     .with_budget("500000000000000000")
     .with_max_iterations(2);
     let outcome = inference.orchestrate(&request).await?;
-    println!("Plan rationale: {}", outcome.plan.get("rationale").and_then(|v| v.as_str()).unwrap_or(""));
+    println!(
+        "Plan rationale: {}",
+        outcome
+            .plan
+            .get("rationale")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+    );
     println!("Iterations: {}", outcome.iterations);
-    println!("Aggregate estimated cost: {} TNZO (smallest unit)", outcome.estimated_cost);
+    println!(
+        "Aggregate estimated cost: {} TNZO (smallest unit)",
+        outcome.estimated_cost
+    );
     for (i, step) in outcome.steps.iter().enumerate() {
         println!("  Step {} [{}]: {}", i + 1, step.kind, step.output);
     }

@@ -1,6 +1,10 @@
 //! State-sync snapshot client for Tenzro Network.
 //!
-//! Wraps the five snapshot RPCs that drive state-sync between nodes:
+//! Wraps the three snapshot RPCs a syncing node calls on a serving one.
+//! All three are reads: the inbound half of state-sync (offer a manifest,
+//! apply its chunks) is driven in-process by the node's own bootstrap path
+//! and is deliberately not reachable over JSON-RPC, so there is nothing here
+//! to wrap. See `crates/tenzro-node/src/rpc.rs`.
 //!
 //! - `tenzro_listSnapshots` — enumerate local snapshots (summary only,
 //!   per-chunk hashes elided).
@@ -9,14 +13,6 @@
 //!   clients to verify chunks before applying.
 //! - `tenzro_getSnapshotChunk` — fetch one chunk by `(height, chunk_index)`,
 //!   base64-encoded on the wire.
-//! - `tenzro_offerSnapshot` — register an inbound manifest from a peer.
-//!   **The caller MUST verify `state_root_hex` against a trusted QC at
-//!   the same height before invoking** — this RPC just registers the
-//!   offer and provisions the spool dir.
-//! - `tenzro_applySnapshotChunk` — write one inbound chunk. The chunk's
-//!   SHA-256 is verified against `manifest.chunk_hashes_hex[chunk_index]`
-//!   before any disk write. On the last chunk, all chunks are decoded and
-//!   atomically committed via `write_batch_sync`.
 //!
 //! # Example
 //!
@@ -91,46 +87,6 @@ impl SnapshotClient {
             .await
     }
 
-    /// Register an inbound manifest from a peer.
-    ///
-    /// **Caller MUST verify `manifest.state_root_hex` against a trusted
-    /// QC at the same height before invoking.** This RPC only registers
-    /// the offer and provisions the spool directory; it does not itself
-    /// validate the manifest against chain state.
-    pub async fn offer_snapshot(
-        &self,
-        manifest: SnapshotManifest,
-    ) -> SdkResult<SnapshotOfferAccepted> {
-        self.rpc
-            .call(
-                "tenzro_offerSnapshot",
-                serde_json::json!([manifest]),
-            )
-            .await
-    }
-
-    /// Write one inbound chunk. The chunk's SHA-256 is verified against
-    /// `manifest.chunk_hashes_hex[chunk_index]` before any disk write.
-    /// On the last chunk, all chunks are decoded and atomically
-    /// committed via `write_batch_sync`; `complete` will be `true` on
-    /// that final call.
-    pub async fn apply_snapshot_chunk(
-        &self,
-        height: u64,
-        chunk_index: u32,
-        data_b64: impl Into<String>,
-    ) -> SdkResult<SnapshotChunkApplied> {
-        self.rpc
-            .call(
-                "tenzro_applySnapshotChunk",
-                serde_json::json!([{
-                    "height": height,
-                    "chunk_index": chunk_index,
-                    "data_b64": data_b64.into(),
-                }]),
-            )
-            .await
-    }
 }
 
 /// Compact summary returned by `tenzro_listSnapshots`. Per-chunk hashes
@@ -158,15 +114,17 @@ pub struct SnapshotList {
 }
 
 /// Full snapshot manifest with per-chunk SHA-256 hashes. Returned by
-/// `tenzro_getSnapshotManifest` and consumed by `tenzro_offerSnapshot`.
+/// `tenzro_getSnapshotManifest`. The receiver verifies each fetched chunk
+/// against `chunk_hashes_hex` before handing it to its own snapshot store.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SnapshotManifest {
     /// Block height at which this snapshot was taken.
     #[serde(default)]
     pub height: u64,
     /// State root committed at `height`. The caller MUST verify this
-    /// against a trusted QC at the same height before offering or
-    /// applying this snapshot.
+    /// against a trusted QC at the same height before applying this
+    /// snapshot — the manifest attests only to its own chunks, so nothing
+    /// inside it binds the snapshot to the chain.
     #[serde(default)]
     pub state_root_hex: String,
     /// Number of chunks. Chunk indices are `0..num_chunks`.
@@ -197,26 +155,3 @@ pub struct SnapshotChunk {
     pub data_b64: String,
 }
 
-/// Result of `tenzro_offerSnapshot`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SnapshotOfferAccepted {
-    #[serde(default)]
-    pub accepted: bool,
-    #[serde(default)]
-    pub height: u64,
-    #[serde(default)]
-    pub num_chunks: u32,
-}
-
-/// Result of `tenzro_applySnapshotChunk`. `complete` flips to `true` on
-/// the final chunk, after which the snapshot has been atomically
-/// committed via `write_batch_sync`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SnapshotChunkApplied {
-    #[serde(default)]
-    pub complete: bool,
-    #[serde(default)]
-    pub height: u64,
-    #[serde(default)]
-    pub chunk_index: u32,
-}

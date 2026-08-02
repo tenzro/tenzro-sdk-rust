@@ -17,18 +17,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = TenzroClient::connect(SdkConfig::testnet()).await?;
 
     println!("1. Spawning bridge arbitrage scanner...");
-    let spawn = client.agent().spawn_agent_template(
-        "ref-bridge-arbitrage-scanner-v1",
-        Some("Bridge Arb Example"),
-        None,
-        None,
-    ).await?;
+    let spawn = client
+        .agent()
+        .spawn_agent_template(
+            "ref-bridge-arbitrage-scanner-v1",
+            Some("Bridge Arb Example"),
+            None,
+            None,
+        )
+        .await?;
 
     let agent_id = &spawn.agent_id;
     println!("   Agent: {agent_id}\n");
 
     println!("2. Scanning for arbitrage (dry-run)...");
-    let result = client.agent().run_agent_template(agent_id, Some(1), true).await?;
+    let result = client
+        .agent()
+        .run_agent_template(agent_id, Some(1), true)
+        .await?;
 
     println!("   Iterations: {}", result.iterations_completed);
     println!("   Result:     {}", result.result);

@@ -21,7 +21,7 @@
 //!
 //! Run with: `cargo run --example auth_session -p tenzro-sdk`
 
-use tenzro_sdk::{config::SdkConfig, TenzroClient};
+use tenzro_sdk::{TenzroClient, config::SdkConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -45,7 +45,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         &session.access_token[..session.access_token.len().min(32)]
     );
     println!("  expires_in:    {}s", session.expires_in);
-    println!("  refresh_token: {}…", &session.refresh_token[..session.refresh_token.len().min(8)]);
+    println!(
+        "  refresh_token: {}…",
+        &session.refresh_token[..session.refresh_token.len().min(8)]
+    );
     println!("  dpop_bound:    {}\n", session.dpop_bound);
 
     // 2. Refresh the access token. The refresh token is NOT rotated in

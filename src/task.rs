@@ -160,10 +160,7 @@ impl TaskClient {
             .call("tenzro_listTasks", serde_json::Value::Object(params))
             .await?;
 
-        let tasks_value = value
-            .get("tasks")
-            .cloned()
-            .unwrap_or(value);
+        let tasks_value = value.get("tasks").cloned().unwrap_or(value);
 
         serde_json::from_value(tasks_value)
             .map_err(|e| SdkError::RpcError(format!("Failed to parse Vec<TaskInfo>: {}", e)))
@@ -173,10 +170,7 @@ impl TaskClient {
     pub async fn get_task(&self, task_id: &str) -> SdkResult<TaskInfo> {
         let value: serde_json::Value = self
             .rpc
-            .call(
-                "tenzro_getTask",
-                serde_json::json!({ "task_id": task_id }),
-            )
+            .call("tenzro_getTask", serde_json::json!({ "task_id": task_id }))
             .await?;
 
         serde_json::from_value(value)
@@ -281,13 +275,30 @@ impl TaskClient {
     }
 
     /// Updates an existing task
-    pub async fn update_task(&self, task_id: &str, title: Option<&str>, description: Option<&str>, status: Option<&str>, output: Option<&str>) -> SdkResult<serde_json::Value> {
+    pub async fn update_task(
+        &self,
+        task_id: &str,
+        title: Option<&str>,
+        description: Option<&str>,
+        status: Option<&str>,
+        output: Option<&str>,
+    ) -> SdkResult<serde_json::Value> {
         let mut params = serde_json::Map::new();
         params.insert("task_id".to_string(), serde_json::json!(task_id));
-        if let Some(t) = title { params.insert("title".to_string(), serde_json::json!(t)); }
-        if let Some(d) = description { params.insert("description".to_string(), serde_json::json!(d)); }
-        if let Some(s) = status { params.insert("status".to_string(), serde_json::json!(s)); }
-        if let Some(o) = output { params.insert("output".to_string(), serde_json::json!(o)); }
-        self.rpc.call("tenzro_updateTask", serde_json::Value::Object(params)).await
+        if let Some(t) = title {
+            params.insert("title".to_string(), serde_json::json!(t));
+        }
+        if let Some(d) = description {
+            params.insert("description".to_string(), serde_json::json!(d));
+        }
+        if let Some(s) = status {
+            params.insert("status".to_string(), serde_json::json!(s));
+        }
+        if let Some(o) = output {
+            params.insert("output".to_string(), serde_json::json!(o));
+        }
+        self.rpc
+            .call("tenzro_updateTask", serde_json::Value::Object(params))
+            .await
     }
 }

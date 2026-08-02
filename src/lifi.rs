@@ -53,16 +53,14 @@ impl LifiClient {
     ///
     /// * `api_key` - Optional LI.FI API key for higher rate limits
     pub fn new(api_key: Option<&str>) -> Self {
-        let mut builder = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(30));
+        let mut builder = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30));
 
         if let Some(key) = api_key {
             let mut headers = reqwest::header::HeaderMap::new();
             headers.insert(
                 "x-lifi-api-key",
-                reqwest::header::HeaderValue::from_str(key).unwrap_or_else(|_| {
-                    reqwest::header::HeaderValue::from_static("")
-                }),
+                reqwest::header::HeaderValue::from_str(key)
+                    .unwrap_or_else(|_| reqwest::header::HeaderValue::from_static("")),
             );
             builder = builder.default_headers(headers);
         }
@@ -163,7 +161,14 @@ impl LifiClient {
     ) -> SdkResult<LifiQuote> {
         let url = format!(
             "{}/quote?fromToken={}&toToken={}&fromAmount={}&fromChain={}&toChain={}&fromAddress={}&toAddress={}",
-            self.base_url, from_token, to_token, from_amount, from_chain, to_chain, from_address, to_address
+            self.base_url,
+            from_token,
+            to_token,
+            from_amount,
+            from_chain,
+            to_chain,
+            from_address,
+            to_address
         );
         self.get_json(&url).await
     }
@@ -208,11 +213,7 @@ impl LifiClient {
     ///
     /// * `chain` - Chain ID
     /// * `token` - Token address or symbol
-    pub async fn get_token(
-        &self,
-        chain: &str,
-        token: &str,
-    ) -> SdkResult<LifiToken> {
+    pub async fn get_token(&self, chain: &str, token: &str) -> SdkResult<LifiToken> {
         let url = format!("{}/token?chain={}&token={}", self.base_url, chain, token);
         self.get_json(&url).await
     }

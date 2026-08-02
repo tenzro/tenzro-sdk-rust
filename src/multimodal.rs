@@ -921,7 +921,10 @@ impl MultimodalClient {
     }
 
     /// Drops a text-embedding model from memory.
-    pub async fn unload_text_embedding_model(&self, model_id: &str) -> SdkResult<UnloadModelResult> {
+    pub async fn unload_text_embedding_model(
+        &self,
+        model_id: &str,
+    ) -> SdkResult<UnloadModelResult> {
         self.rpc
             .call(
                 "tenzro_unloadTextEmbeddingModel",

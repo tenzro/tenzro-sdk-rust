@@ -82,10 +82,7 @@ pub enum ReserveSource {
         asset_caip19: String,
     },
     /// On-chain vault holding the backing asset.
-    OnChainVault {
-        vault: String,
-        asset_caip19: String,
-    },
+    OnChainVault { vault: String, asset_caip19: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

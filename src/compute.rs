@@ -63,7 +63,11 @@ impl ComputeClient {
     /// Settles one epoch of an active rental, gated on the provider's
     /// availability proof. A valid proof streams the epoch's slice to the
     /// provider; an invalid/missing proof makes the renter whole from stake.
-    pub async fn settle_epoch(&self, rental_id: &str, proof_valid: bool) -> SdkResult<EpochOutcome> {
+    pub async fn settle_epoch(
+        &self,
+        rental_id: &str,
+        proof_valid: bool,
+    ) -> SdkResult<EpochOutcome> {
         let result = self
             .rpc
             .call(
@@ -78,7 +82,10 @@ impl ComputeClient {
     /// Looks up a compute rental by id.
     pub async fn get_rental(&self, rental_id: &str) -> SdkResult<serde_json::Value> {
         self.rpc
-            .call("tenzro_computeGetRental", json!([{ "rental_id": rental_id }]))
+            .call(
+                "tenzro_computeGetRental",
+                json!([{ "rental_id": rental_id }]),
+            )
             .await
     }
 

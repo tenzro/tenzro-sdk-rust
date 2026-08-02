@@ -23,7 +23,7 @@
 use crate::error::{SdkError, SdkResult};
 use crate::rpc::RpcClient;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 /// Managed-database client.
@@ -54,7 +54,10 @@ impl DatabaseClient {
     /// # }
     /// ```
     pub async fn list_engines(&self) -> SdkResult<EngineCatalog> {
-        let result = self.rpc.call("tenzro_listDatabaseEngines", json!([])).await?;
+        let result = self
+            .rpc
+            .call("tenzro_listDatabaseEngines", json!([]))
+            .await?;
         serde_json::from_value(result)
             .map_err(|e| SdkError::RpcError(format!("Failed to parse engine catalog: {}", e)))
     }
@@ -119,7 +122,10 @@ impl DatabaseClient {
         if let Some(cfg) = engine_config {
             params["engine_config"] = cfg;
         }
-        let result = self.rpc.call("tenzro_createDatabase", json!([params])).await?;
+        let result = self
+            .rpc
+            .call("tenzro_createDatabase", json!([params]))
+            .await?;
         serde_json::from_value(result)
             .map_err(|e| SdkError::RpcError(format!("Failed to parse created database: {}", e)))
     }
@@ -127,7 +133,10 @@ impl DatabaseClient {
     /// Looks up a database descriptor by id.
     pub async fn get(&self, database_id: &str) -> SdkResult<Value> {
         self.rpc
-            .call("tenzro_getDatabase", json!([{ "database_id": database_id }]))
+            .call(
+                "tenzro_getDatabase",
+                json!([{ "database_id": database_id }]),
+            )
             .await
     }
 
@@ -139,12 +148,19 @@ impl DatabaseClient {
     /// Lists every partition placement of a database.
     pub async fn list_partitions(&self, database_id: &str) -> SdkResult<Value> {
         self.rpc
-            .call("tenzro_listDatabasePartitions", json!([{ "database_id": database_id }]))
+            .call(
+                "tenzro_listDatabasePartitions",
+                json!([{ "database_id": database_id }]),
+            )
             .await
     }
 
     /// Returns the placement of one partition.
-    pub async fn get_partition(&self, database_id: &str, partition_index: usize) -> SdkResult<Value> {
+    pub async fn get_partition(
+        &self,
+        database_id: &str,
+        partition_index: usize,
+    ) -> SdkResult<Value> {
         self.rpc
             .call(
                 "tenzro_getDatabasePartition",
@@ -305,14 +321,19 @@ impl DatabaseClient {
         if let Some(cap) = capability {
             params["capability"] = json!(cap);
         }
-        self.rpc.call("tenzro_rescaleDatabase", json!([params])).await
+        self.rpc
+            .call("tenzro_rescaleDatabase", json!([params]))
+            .await
     }
 
     /// Removes a database and all its partition placements, tearing down the
     /// engine backing for every partition this node holds.
     pub async fn drop(&self, database_id: &str) -> SdkResult<Value> {
         self.rpc
-            .call("tenzro_dropDatabase", json!([{ "database_id": database_id }]))
+            .call(
+                "tenzro_dropDatabase",
+                json!([{ "database_id": database_id }]),
+            )
             .await
     }
 }

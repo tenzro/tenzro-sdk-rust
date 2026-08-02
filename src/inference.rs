@@ -217,10 +217,7 @@ impl InferenceClient {
     /// machine-readable synthetic-content marker per EU AI Act Art. 50(2).
     /// The node returns JSON-RPC `-32004` when no manifest is cached for the
     /// hash — surfaces as `SdkError::RpcError`.
-    pub async fn get_provenance(
-        &self,
-        content_hash: &str,
-    ) -> SdkResult<serde_json::Value> {
+    pub async fn get_provenance(&self, content_hash: &str) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_getProvenance",
@@ -264,7 +261,10 @@ impl InferenceClient {
             params.insert("provider".to_string(), serde_json::json!(provider));
         }
         self.rpc
-            .call("tenzro_listInferenceUsage", serde_json::Value::Object(params))
+            .call(
+                "tenzro_listInferenceUsage",
+                serde_json::Value::Object(params),
+            )
             .await
     }
 }

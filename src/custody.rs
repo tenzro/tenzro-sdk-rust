@@ -111,11 +111,7 @@ impl CustodyClient {
     ///
     /// * `keystore` - Encrypted keystore JSON string
     /// * `password` - Password to decrypt the keystore
-    pub async fn import_keystore(
-        &self,
-        keystore: &str,
-        password: &str,
-    ) -> SdkResult<MpcWallet> {
+    pub async fn import_keystore(&self, keystore: &str, password: &str) -> SdkResult<MpcWallet> {
         self.rpc
             .call(
                 "tenzro_importKeystore",
@@ -196,11 +192,22 @@ impl CustodyClient {
     /// # Arguments
     ///
     /// * `session_id` - The session key identifier to revoke
-    pub async fn revoke_session(&self, session_id: &str) -> SdkResult<serde_json::Value> {
+    /// * `did_envelope` - Hex envelope proving control of the DID that owns
+    ///   the session's wallet, bound to method `tenzro_revokeSession` with
+    ///   the `session_id` bytes as the params hash. A session id is a handle
+    ///   the node hands back, not a credential.
+    pub async fn revoke_session(
+        &self,
+        session_id: &str,
+        did_envelope: &str,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_revokeSession",
-                serde_json::json!([{ "session_id": session_id }]),
+                serde_json::json!([{
+                    "session_id": session_id,
+                    "did_envelope": did_envelope,
+                }]),
             )
             .await
     }
@@ -227,6 +234,11 @@ impl CustodyClient {
     /// # Arguments
     ///
     /// * `wallet_id` - Wallet identifier
+    /// * `did_envelope` - Hex envelope proving control of the DID that owns
+    ///   `wallet_id`, bound to method `tenzro_authorizeSession` with the
+    ///   wallet id as the params hash. The node resolves the owner through
+    ///   the identity registry; a wallet id names the subject and proves
+    ///   nothing about the caller.
     /// * `duration_secs` - Session validity duration in seconds
     /// * `operations` - Allowed operations (e.g., "transfer", "stake", "governance")
     ///
@@ -241,6 +253,7 @@ impl CustodyClient {
     /// let custody = client.custody();
     /// let session = custody.authorize_session(
     ///     "wallet-123",
+    ///     "8f3a…", // envelope over ("tenzro_authorizeSession", wallet_id)
     ///     3600, // 1 hour
     ///     vec!["transfer".to_string(), "stake".to_string()],
     /// ).await?;
@@ -251,6 +264,7 @@ impl CustodyClient {
     pub async fn authorize_session(
         &self,
         wallet_id: &str,
+        did_envelope: &str,
         duration_secs: u64,
         operations: Vec<String>,
     ) -> SdkResult<SessionKey> {
@@ -259,6 +273,7 @@ impl CustodyClient {
                 "tenzro_authorizeSession",
                 serde_json::json!([{
                     "wallet_id": wallet_id,
+                    "did_envelope": did_envelope,
                     "duration_secs": duration_secs,
                     "operations": operations,
                 }]),
@@ -309,7 +324,7 @@ impl CustodyClient {
         preimage: &[u8],
         purpose: Option<&str>,
     ) -> SdkResult<MlDsaSignature> {
-        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+        use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
         let body = serde_json::json!({
             "did": did,
             "surface_key": surface_key,
@@ -355,7 +370,7 @@ impl CustodyClient {
         surface_key: &str,
         preimage: &[u8],
     ) -> SdkResult<FrostStartResponse> {
-        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+        use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
         let body = serde_json::json!({
             "did": did,
             "surface_key": surface_key,
@@ -383,7 +398,7 @@ impl CustodyClient {
         session_id: &str,
         device_commitments: &[u8],
     ) -> SdkResult<FrostStateResponse> {
-        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+        use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
         let body = serde_json::json!({
             "session_id": session_id,
             "device_commitments_b64": URL_SAFE_NO_PAD.encode(device_commitments),
@@ -431,7 +446,7 @@ impl CustodyClient {
         session_id: &str,
         device_signature_share: &[u8],
     ) -> SdkResult<FrostStateResponse> {
-        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+        use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
         let body = serde_json::json!({
             "session_id": session_id,
             "device_signature_share_b64": URL_SAFE_NO_PAD.encode(device_signature_share),
@@ -550,7 +565,12 @@ impl CustodyClient {
             "surface_key": surface_key,
         });
         self.rpc
-            .post_with_auth("/wallet/share/escrow/challenge", &body, bearer_jwt, dpop_proof)
+            .post_with_auth(
+                "/wallet/share/escrow/challenge",
+                &body,
+                bearer_jwt,
+                dpop_proof,
+            )
             .await
     }
 

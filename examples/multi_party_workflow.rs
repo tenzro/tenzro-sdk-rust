@@ -47,7 +47,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     workflow.step_verify(workflow_id, "escrow-funds").await?;
 
     // 3. Step 2: seller delivers tokenized T-bills.
-    workflow.step_execute(workflow_id, "deliver-tbills", None).await?;
+    workflow
+        .step_execute(workflow_id, "deliver-tbills", None)
+        .await?;
     match workflow.step_verify(workflow_id, "deliver-tbills").await {
         Ok(_) => {
             workflow.finalize(workflow_id).await?;
@@ -59,8 +61,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Err(err) => {
             println!("delivery verify failed — compensating: {err}");
-            workflow.step_compensate(workflow_id, "deliver-tbills").await?;
-            workflow.step_compensate(workflow_id, "escrow-funds").await?;
+            workflow
+                .step_compensate(workflow_id, "deliver-tbills")
+                .await?;
+            workflow
+                .step_compensate(workflow_id, "escrow-funds")
+                .await?;
         }
     }
     Ok(())

@@ -207,26 +207,14 @@ impl WalletClient {
 
         let nonce_hex: String = self
             .rpc
-            .call(
-                "tenzro_getNonce",
-                serde_json::json!([from_hex.clone()]),
-            )
+            .call("tenzro_getNonce", serde_json::json!([from_hex.clone()]))
             .await?;
-        let nonce = u64::from_str_radix(
-            nonce_hex.strip_prefix("0x").unwrap_or(&nonce_hex),
-            16,
-        )
-        .unwrap_or(0);
+        let nonce = u64::from_str_radix(nonce_hex.strip_prefix("0x").unwrap_or(&nonce_hex), 16)
+            .unwrap_or(0);
 
-        let chain_hex: String = self
-            .rpc
-            .call("eth_chainId", serde_json::json!([]))
-            .await?;
-        let chain_id = u64::from_str_radix(
-            chain_hex.strip_prefix("0x").unwrap_or(&chain_hex),
-            16,
-        )
-        .unwrap_or(1337);
+        let chain_hex: String = self.rpc.call("eth_chainId", serde_json::json!([])).await?;
+        let chain_id = u64::from_str_radix(chain_hex.strip_prefix("0x").unwrap_or(&chain_hex), 16)
+            .unwrap_or(1337);
 
         let mut params = serde_json::json!({
             "from": from_hex,
@@ -280,17 +268,12 @@ impl WalletClient {
             .rpc
             .call("tenzro_getNonce", serde_json::json!([from_hex.clone()]))
             .await?;
-        let nonce =
-            u64::from_str_radix(nonce_hex.strip_prefix("0x").unwrap_or(&nonce_hex), 16)
-                .unwrap_or(0);
+        let nonce = u64::from_str_radix(nonce_hex.strip_prefix("0x").unwrap_or(&nonce_hex), 16)
+            .unwrap_or(0);
 
-        let chain_hex: String = self
-            .rpc
-            .call("eth_chainId", serde_json::json!([]))
-            .await?;
-        let chain_id =
-            u64::from_str_radix(chain_hex.strip_prefix("0x").unwrap_or(&chain_hex), 16)
-                .unwrap_or(1337);
+        let chain_hex: String = self.rpc.call("eth_chainId", serde_json::json!([])).await?;
+        let chain_id = u64::from_str_radix(chain_hex.strip_prefix("0x").unwrap_or(&chain_hex), 16)
+            .unwrap_or(1337);
 
         let pq_public_key = signer.ml_dsa_verifying_key();
         let gas_limit = 21_000u64;

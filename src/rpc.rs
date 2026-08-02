@@ -3,9 +3,9 @@
 //! Provides the low-level transport for all SDK calls to a Tenzro node.
 
 use crate::error::{SdkError, SdkResult};
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::sync::atomic::{AtomicU64, Ordering};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// JSON-RPC 2.0 request
@@ -59,9 +59,7 @@ enum RpcBackend {
     /// In-process JSON-RPC against an embedded node. Available behind
     /// the `embedded` cargo feature.
     #[cfg(feature = "embedded")]
-    Embedded {
-        node: Arc<tenzro_node::TenzroNode>,
-    },
+    Embedded { node: Arc<tenzro_node::TenzroNode> },
 }
 
 impl RpcClient {
@@ -116,9 +114,7 @@ impl RpcClient {
         tracing::debug!("RPC call: {} (id={})", method, id);
 
         let response_value: serde_json::Value = match &self.backend {
-            RpcBackend::Http { http, endpoint } => {
-                dispatch_http(http, endpoint, &request).await?
-            }
+            RpcBackend::Http { http, endpoint } => dispatch_http(http, endpoint, &request).await?,
             #[cfg(feature = "embedded")]
             RpcBackend::Embedded { node } => dispatch_embedded(node, &request).await,
         };
@@ -177,18 +173,13 @@ impl RpcClient {
     ) -> SdkResult<T> {
         let (http, endpoint) = self.require_http()?;
         let url = web_api_url(endpoint, path);
-        let response = http
-            .post(&url)
-            .json(body)
-            .send()
-            .await
-            .map_err(|e| {
-                if e.is_timeout() {
-                    SdkError::Timeout
-                } else {
-                    SdkError::ConnectionError(e.to_string())
-                }
-            })?;
+        let response = http.post(&url).json(body).send().await.map_err(|e| {
+            if e.is_timeout() {
+                SdkError::Timeout
+            } else {
+                SdkError::ConnectionError(e.to_string())
+            }
+        })?;
 
         if !response.status().is_success() {
             return Err(SdkError::RpcError(format!(
@@ -311,8 +302,7 @@ impl RpcClient {
             RpcBackend::Http { http, endpoint } => Ok((http, endpoint.as_str())),
             #[cfg(feature = "embedded")]
             RpcBackend::Embedded { .. } => Err(SdkError::ConnectionError(
-                "Web API surface is HTTP-only; not available on the embedded backend"
-                    .to_string(),
+                "Web API surface is HTTP-only; not available on the embedded backend".to_string(),
             )),
         }
     }
@@ -367,16 +357,13 @@ async fn dispatch_http(
         req = req.header("X-Tenzro-Admin-Token", token);
     }
 
-    let response = req
-        .send()
-        .await
-        .map_err(|e| {
-            if e.is_timeout() {
-                SdkError::Timeout
-            } else {
-                SdkError::ConnectionError(e.to_string())
-            }
-        })?;
+    let response = req.send().await.map_err(|e| {
+        if e.is_timeout() {
+            SdkError::Timeout
+        } else {
+            SdkError::ConnectionError(e.to_string())
+        }
+    })?;
 
     if !response.status().is_success() {
         return Err(SdkError::RpcError(format!(
@@ -406,9 +393,15 @@ async fn dispatch_embedded(
             .ok()
             .filter(|s| !s.is_empty())
             .map(|s| format!("DPoP {}", s)),
-        dpop: std::env::var("TENZRO_DPOP_PROOF").ok().filter(|s| !s.is_empty()),
-        admin_token: std::env::var("TENZRO_ADMIN_TOKEN").ok().filter(|s| !s.is_empty()),
-        api_key: std::env::var("TENZRO_API_KEY").ok().filter(|s| !s.is_empty()),
+        dpop: std::env::var("TENZRO_DPOP_PROOF")
+            .ok()
+            .filter(|s| !s.is_empty()),
+        admin_token: std::env::var("TENZRO_ADMIN_TOKEN")
+            .ok()
+            .filter(|s| !s.is_empty()),
+        api_key: std::env::var("TENZRO_API_KEY")
+            .ok()
+            .filter(|s| !s.is_empty()),
         ..Default::default()
     };
     let payload = serde_json::to_value(request).unwrap_or(serde_json::Value::Null);

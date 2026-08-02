@@ -478,9 +478,7 @@ impl CortexClient {
             "arch": family_arch,
             "max_loops": max_loops,
         });
-        self.rpc
-            .call("tenzro_registerCortexWorker", params)
-            .await
+        self.rpc.call("tenzro_registerCortexWorker", params).await
     }
 
     /// Register a Cortex worker with an optional bearer token for the sidecar.
@@ -508,11 +506,10 @@ impl CortexClient {
         }
         if let Some(tiers) = supported_tiers {
             let tier_strs: Vec<String> = tiers.iter().map(|t| t.as_str().to_string()).collect();
-            params["supported_tiers"] = serde_json::to_value(tier_strs).unwrap_or(serde_json::Value::Null);
+            params["supported_tiers"] =
+                serde_json::to_value(tier_strs).unwrap_or(serde_json::Value::Null);
         }
-        self.rpc
-            .call("tenzro_registerCortexWorker", params)
-            .await
+        self.rpc.call("tenzro_registerCortexWorker", params).await
     }
 }
 

@@ -182,11 +182,7 @@ impl MediaGenInspectionClient {
     /// Price a job before posting it. `kind` is one of `text2image`,
     /// `image2image`, `text2video`, `image2video`; `params` is the
     /// `MediaGenParams` object. Nothing is queued.
-    pub async fn quote(
-        &self,
-        kind: &str,
-        params: serde_json::Value,
-    ) -> SdkResult<MediaGenQuote> {
+    pub async fn quote(&self, kind: &str, params: serde_json::Value) -> SdkResult<MediaGenQuote> {
         self.rpc
             .call(
                 "tenzro_mediaGen_quote",
@@ -341,7 +337,10 @@ impl MediaGenClient {
         role: Option<&str>,
     ) -> SdkResult<serde_json::Value> {
         let mut params = serde_json::Map::new();
-        params.insert("job_id".into(), serde_json::Value::String(job_id.to_string()));
+        params.insert(
+            "job_id".into(),
+            serde_json::Value::String(job_id.to_string()),
+        );
         params.insert(
             "worker_did".into(),
             serde_json::Value::String(worker_did.to_string()),
@@ -350,7 +349,10 @@ impl MediaGenClient {
             params.insert("role".into(), serde_json::Value::String(r.to_string()));
         }
         self.rpc
-            .call("tenzro_mediaGen_claimJob", serde_json::Value::Object(params))
+            .call(
+                "tenzro_mediaGen_claimJob",
+                serde_json::Value::Object(params),
+            )
             .await
     }
 
@@ -404,10 +406,7 @@ impl MediaGenClient {
 
     /// Announce the intermediate latent the high-noise expert hands to the
     /// low-noise expert. `handoff` is the signed `MediaGenHandoff`.
-    pub async fn record_handoff(
-        &self,
-        handoff: serde_json::Value,
-    ) -> SdkResult<serde_json::Value> {
+    pub async fn record_handoff(&self, handoff: serde_json::Value) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_mediaGen_recordHandoff",
@@ -418,10 +417,7 @@ impl MediaGenClient {
 
     /// Seal a finished job. `receipt` is the signed `MediaGenReceipt`, whose
     /// commitment names the SHA-256 of the published bytes.
-    pub async fn submit_receipt(
-        &self,
-        receipt: serde_json::Value,
-    ) -> SdkResult<serde_json::Value> {
+    pub async fn submit_receipt(&self, receipt: serde_json::Value) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_mediaGen_submitReceipt",

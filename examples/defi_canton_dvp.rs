@@ -14,10 +14,11 @@
 
 use async_trait::async_trait;
 use std::sync::Arc;
-use tenzro_crypto::{Ed25519SignerImpl, KeyPair, KeyType, Signer as CryptoSigner};
+use tenzro_crypto::signatures::Ed25519SignerImpl;
+use tenzro_crypto::{KeyPair, KeyType, Signer as CryptoSigner};
 use tenzro_sdk::app::EnvelopeSigner;
 use tenzro_sdk::signer::SignerError;
-use tenzro_sdk::{TenzroClient, SettlementRequest, config::SdkConfig};
+use tenzro_sdk::{SettlementRequest, TenzroClient, config::SdkConfig};
 
 /// Adapts a local `tenzro-crypto` Ed25519 key to the SDK's `EnvelopeSigner`
 /// trait, which signs the raw DID-envelope preimage.
@@ -48,7 +49,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ─── 1. Identity & Wallet ───────────────────────────────────────────────
     println!("1. Provisioning identity and wallet...");
-    let identity = client.identity().register_human("Canton Fund Manager").await?;
+    let identity = client
+        .identity()
+        .register_human("Canton Fund Manager")
+        .await?;
     println!("   DID: {}", identity.did);
 
     let wallet = client.wallet().create_wallet().await?;
@@ -56,201 +60,258 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ─── 2. Register Canton agent ───────────────────────────────────────────
     println!("2. Registering Canton enterprise agent...");
-    let agent = client.agent().register(
-        "Canton DvP Settler",
-        &wallet.address,
-        &["blockchain", "smart_contract", "data"],
-    ).await?;
+    let agent = client
+        .agent()
+        .register(
+            "Canton DvP Settler",
+            &wallet.address,
+            &["blockchain", "smart_contract", "data"],
+        )
+        .await?;
     println!("   Agent ID: {}\n", agent.agent_id);
 
     // ─── 3. Check Canton health & domains ───────────────────────────────────
     println!("3. Checking Canton network health...");
 
-    let health = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_get_health tool",
-    ).await?;
-    println!("   Canton health: {} (signed: {})", health.message_id, health.signed);
+    let health = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_get_health tool",
+        )
+        .await?;
+    println!(
+        "   Canton health: {} (signed: {})",
+        health.message_id, health.signed
+    );
 
-    let domains = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_list_domains tool",
-    ).await?;
+    let domains = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_list_domains tool",
+        )
+        .await?;
     println!("   Domains: {}\n", domains.message_id);
 
     // ─── 4. Allocate parties ────────────────────────────────────────────────
     println!("4. Allocating DAML parties...");
 
-    let buyer = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_allocate_party tool: \
+    let buyer = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_allocate_party tool: \
          party_id_hint=buyer-fund-a, \
          display_name=Fund A (Buyer)",
-    ).await?;
+        )
+        .await?;
     println!("   Buyer party:  {}", buyer.message_id);
 
-    let seller = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_allocate_party tool: \
+    let seller = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_allocate_party tool: \
          party_id_hint=seller-bank-b, \
          display_name=Bank B (Seller)",
-    ).await?;
+        )
+        .await?;
     println!("   Seller party: {}\n", seller.message_id);
 
     // List all parties
-    let parties = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_list_parties tool",
-    ).await?;
+    let parties = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_list_parties tool",
+        )
+        .await?;
     println!("   All parties: {}\n", parties.message_id);
 
     // ─── 5. Tokenize a real-world asset (CIP-56) ────────────────────────────
     println!("5. Tokenizing bond asset (CIP-56)...");
 
-    let asset = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_create_asset tool: \
+    let asset = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_create_asset tool: \
          owner=seller-bank-b, \
          asset_type=bond, \
          quantity=1000000, \
          metadata={\"isin\": \"US912828ZT58\", \"coupon\": \"2.5%\", \"maturity\": \"2030-11-15\"}",
-    ).await?;
+        )
+        .await?;
     println!("   Asset created: {}\n", asset.message_id);
 
     // ─── 6. Check Canton Coin balances ──────────────────────────────────────
     println!("6. Checking Canton Coin balances...");
 
-    let buyer_balance = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_get_balance tool: party=buyer-fund-a",
-    ).await?;
+    let buyer_balance = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_get_balance tool: party=buyer-fund-a",
+        )
+        .await?;
     println!("   Buyer balance:  {}", buyer_balance.message_id);
 
-    let seller_balance = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_get_balance tool: party=seller-bank-b",
-    ).await?;
+    let seller_balance = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_get_balance tool: party=seller-bank-b",
+        )
+        .await?;
     println!("   Seller balance: {}\n", seller_balance.message_id);
 
     // ─── 7. Fund the buyer (Canton Coin transfer) ───────────────────────────
     println!("7. Funding buyer with Canton Coin...");
 
-    let transfer = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_transfer tool: \
+    let transfer = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_transfer tool: \
          sender=seller-bank-b, \
          receiver=buyer-fund-a, \
          amount=5000000",
-    ).await?;
+        )
+        .await?;
     println!("   Transfer: {}\n", transfer.message_id);
 
     // ─── 8. Execute DvP settlement ──────────────────────────────────────────
     println!("8. Executing atomic Delivery-vs-Payment...");
 
-    let dvp = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_dvp_settle tool: \
+    let dvp = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_dvp_settle tool: \
          buyer=buyer-fund-a, \
          seller=seller-bank-b, \
          asset_id=bond-us912828zt58, \
          quantity=100, \
          price=5000000",
-    ).await?;
+        )
+        .await?;
     println!("   DvP settlement: {}\n", dvp.message_id);
 
     // ─── 9. Submit a DAML command ───────────────────────────────────────────
     println!("9. Creating a DAML escrow contract...");
 
-    let escrow = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_submit_command tool: \
+    let escrow = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_submit_command tool: \
          command_type=create, \
          template_id=Tenzro.Escrow:EscrowContract, \
          payload={\"buyer\": \"buyer-fund-a\", \"seller\": \"seller-bank-b\", \
          \"amount\": 1000000, \"asset_ref\": \"bond-us912828zt58\"}, \
          act_as=buyer-fund-a",
-    ).await?;
+        )
+        .await?;
     println!("   Escrow contract: {}\n", escrow.message_id);
 
     // ─── 10. Query active contracts ─────────────────────────────────────────
     println!("10. Querying active DAML contracts...");
 
-    let contracts = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_list_contracts tool: \
+    let contracts = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_list_contracts tool: \
          template_id=Tenzro.Escrow:EscrowContract, \
          party=buyer-fund-a",
-    ).await?;
+        )
+        .await?;
     println!("   Active contracts: {}\n", contracts.message_id);
 
     // ─── 11. Get contract events ────────────────────────────────────────────
     println!("11. Fetching contract events...");
 
-    let events = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_get_events tool: \
+    let events = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_get_events tool: \
          contract_id=escrow-001, \
          party=buyer-fund-a",
-    ).await?;
+        )
+        .await?;
     println!("   Events: {}\n", events.message_id);
 
     // ─── 12. Query fee schedule ─────────────────────────────────────────────
     println!("12. Checking synchronizer fee schedule...");
 
-    let fees = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_get_fee_schedule tool",
-    ).await?;
+    let fees = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_get_fee_schedule tool",
+        )
+        .await?;
     println!("   Fee schedule: {}\n", fees.message_id);
 
     // ─── 13. Upload DAR package ─────────────────────────────────────────────
     println!("13. Uploading custom DAR package...");
 
-    let dar = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_upload_dar tool: \
+    let dar = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_upload_dar tool: \
          dar_path=/packages/tenzro-settlement-1.0.dar",
-    ).await?;
+        )
+        .await?;
     println!("   DAR upload: {}\n", dar.message_id);
 
     // ─── 14. Get a Canton transaction ───────────────────────────────────────
     println!("14. Looking up settlement transaction...");
 
-    let tx = client.agent().send_message(
-        &agent.agent_id,
-        &agent.agent_id,
-        "Use canton_get_transaction tool: \
+    let tx = client
+        .agent()
+        .send_message(
+            &agent.agent_id,
+            &agent.agent_id,
+            "Use canton_get_transaction tool: \
          transaction_id=dvp-settle-001, \
          party=buyer-fund-a",
-    ).await?;
+        )
+        .await?;
     println!("   Transaction: {}\n", tx.message_id);
 
     // ─── 15. Settle on Tenzro Ledger ────────────────────────────────────────
     println!("15. Settling DvP on Tenzro Ledger...");
 
-    let settlement = client.settlement().settle(SettlementRequest {
-        request_id: format!("canton-dvp-{}", uuid::Uuid::new_v4()),
-        provider: wallet.address.clone(),
-        customer: "0x0000000000000000000000000000000000000000".to_string(),
-        amount: 5000000,
-        asset: "TNZO".to_string(),
-        ..Default::default()
-    }).await?;
+    let settlement = client
+        .settlement()
+        .settle(SettlementRequest {
+            request_id: format!("canton-dvp-{}", uuid::Uuid::new_v4()),
+            provider: wallet.address.clone(),
+            customer: "0x0000000000000000000000000000000000000000".to_string(),
+            amount: 5000000,
+            asset: "TNZO".to_string(),
+            ..Default::default()
+        })
+        .await?;
     println!("   Settlement: {}", settlement.receipt_id);
     println!("   Status:     {}\n", settlement.status);
 
@@ -267,20 +328,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         inner: Ed25519SignerImpl::new(identity_kp)?,
     });
 
-    let cred = client.identity().add_credential(
-        &identity_signer,
-        &identity.did,
-        "DvPSettlementAttestation",
-        &identity.did,
-        &serde_json::json!({
-            "settlement_id": settlement.receipt_id,
-            "asset": "US912828ZT58",
-            "quantity": 100,
-            "counterparty": "seller-bank-b",
-            "chain": "canton",
-        }),
-        true,
-    ).await?;
+    let cred = client
+        .identity()
+        .add_credential(
+            &identity_signer,
+            &identity.did,
+            "DvPSettlementAttestation",
+            &identity.did,
+            &serde_json::json!({
+                "settlement_id": settlement.receipt_id,
+                "asset": "US912828ZT58",
+                "quantity": 100,
+                "counterparty": "seller-bank-b",
+                "chain": "canton",
+            }),
+            true,
+        )
+        .await?;
     println!("   Credential: {}\n", cred);
 
     println!("=== Canton DvP Settlement Complete ===");

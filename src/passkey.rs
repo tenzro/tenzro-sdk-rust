@@ -321,7 +321,10 @@ impl std::fmt::Debug for PasskeyWallet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PasskeyWallet")
             .field("config", &self.config)
-            .field("credential_id_len", &self.signer.credential().credential_id.len())
+            .field(
+                "credential_id_len",
+                &self.signer.credential().credential_id.len(),
+            )
             .field("validator_module", &self.validator_module)
             .finish()
     }
@@ -387,10 +390,7 @@ impl PasskeyWallet {
 
     /// Sign a user op. Returns the bytes ready to drop into
     /// `UserOperation.signature`.
-    pub async fn sign_user_op(
-        &self,
-        user_op: &PackedUserOperation,
-    ) -> SdkResult<Vec<u8>> {
+    pub async fn sign_user_op(&self, user_op: &PackedUserOperation) -> SdkResult<Vec<u8>> {
         let module = self.validator_module.clone().ok_or_else(|| {
             SdkError::WalletError(
                 "validator module not yet bound — call bind_validator_module \
@@ -539,10 +539,7 @@ impl PlatformAuthenticator for SoftwareP256Authenticator {
 
         let client_data_json = format!(
             "{{\"type\":\"webauthn.get\",\"challenge\":\"{}\",\"origin\":\"https://localhost\"}}",
-            base64::Engine::encode(
-                &base64::engine::general_purpose::URL_SAFE_NO_PAD,
-                challenge
-            )
+            base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, challenge)
         );
         let client_data_bytes = client_data_json.into_bytes();
 
@@ -650,6 +647,9 @@ mod tests {
         // this test is that the surface compiles and routes to the
         // authenticator.
         let err = wallet.start_cross_device_link().await.unwrap_err();
-        assert!(err.to_string().contains("cross-device link is host-specific"));
+        assert!(
+            err.to_string()
+                .contains("cross-device link is host-specific")
+        );
     }
 }

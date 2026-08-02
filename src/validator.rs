@@ -151,10 +151,7 @@ impl ValidatorClient {
 
     /// Fetch a single validator's entry by hex-encoded 32-byte address
     /// (with or without `0x` prefix). Returns `None` if not registered.
-    pub async fn get_state(
-        &self,
-        address: &str,
-    ) -> SdkResult<Option<ValidatorRegistryEntry>> {
+    pub async fn get_state(&self, address: &str) -> SdkResult<Option<ValidatorRegistryEntry>> {
         self.rpc
             .call(
                 "tenzro_getValidatorState",
@@ -164,10 +161,7 @@ impl ValidatorClient {
     }
 
     /// List validators, optionally filtered by status.
-    pub async fn list(
-        &self,
-        status: Option<ValidatorStatus>,
-    ) -> SdkResult<ListValidatorsResult> {
+    pub async fn list(&self, status: Option<ValidatorStatus>) -> SdkResult<ListValidatorsResult> {
         let params = match status {
             Some(s) => serde_json::json!({ "status": s }),
             None => serde_json::json!({}),
@@ -197,8 +191,8 @@ impl ValidatorClient {
         &self,
         req: &RotateValidatorKeyRequest,
     ) -> SdkResult<RotateValidatorKeyResult> {
-        let params = serde_json::to_value(req)
-            .map_err(|_| crate::error::SdkError::SerializationError)?;
+        let params =
+            serde_json::to_value(req).map_err(|_| crate::error::SdkError::SerializationError)?;
         self.rpc.call("tenzro_rotateValidatorKey", params).await
     }
 }

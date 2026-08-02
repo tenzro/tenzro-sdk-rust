@@ -27,13 +27,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tenzro_crypto::p256::P256KeyPair;
 use tenzro_crypto::pq::MlDsaSigningKey;
 use tenzro_crypto::{KeyPair, KeyType};
+use tenzro_sdk::TenzroClient;
 use tenzro_sdk::config::SdkConfig;
 use tenzro_sdk::passkey_client::{
     AddGuardianParams, AddHardwareSignerParams, EnrollPasskeyParams, FinalizeRecoveryParams,
-    GrantSessionKeyParams, InitiateRecoveryParams, RevokeSessionKeyParams,
-    SetSpendingLimitParams, SubmitRecoverySignatureParams,
+    GrantSessionKeyParams, InitiateRecoveryParams, RevokeSessionKeyParams, SetSpendingLimitParams,
+    SubmitRecoverySignatureParams,
 };
-use tenzro_sdk::TenzroClient;
 
 fn random_credential_id() -> Vec<u8> {
     let nanos = SystemTime::now()
@@ -47,8 +47,8 @@ fn random_credential_id() -> Vec<u8> {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let endpoint = std::env::var("TENZRO_RPC_URL")
-        .unwrap_or_else(|_| "https://rpc.tenzro.xyz".to_string());
+    let endpoint =
+        std::env::var("TENZRO_RPC_URL").unwrap_or_else(|_| "https://rpc.tenzro.xyz".to_string());
     println!("===== passkey E2E smoke against {} =====", endpoint);
 
     let mut cfg = SdkConfig::testnet();
@@ -80,7 +80,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("  did:                   {}", enroll.did);
     println!("  smart_account_address: {}", enroll.smart_account_address);
     println!("  credential_id_hex:     {}", enroll.credential_id_hex);
-    println!("  webauthn_validator:    {}", enroll.webauthn_validator_address);
+    println!(
+        "  webauthn_validator:    {}",
+        enroll.webauthn_validator_address
+    );
     println!("  installed_validators:  {:?}", enroll.installed_validators);
     let account_address = enroll.smart_account_address.clone();
 
@@ -93,7 +96,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("  is_deployed:           {}", sa.is_deployed);
     println!("  validators:            {}", sa.installed_validators.len());
     for v in &sa.installed_validators {
-        println!("    - {} (type {} prio {})", v.module_address, v.type_id, v.priority);
+        println!(
+            "    - {} (type {} prio {})",
+            v.module_address, v.type_id, v.priority
+        );
     }
     assert!(
         !sa.installed_validators.is_empty(),
@@ -180,7 +186,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     println!("  account_address:       {}", fin.account_address);
     println!("  new_credential_id_hex: {}", fin.new_credential_id_hex);
-    println!("  installed_validators:  {}", fin.installed_validators.len());
+    println!(
+        "  installed_validators:  {}",
+        fin.installed_validators.len()
+    );
 
     // -----------------------------------------------------------------
     // 7. grant_session_key
@@ -230,7 +239,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .set_spending_limit(SetSpendingLimitParams {
             account_address: account_address.clone(),
             per_tx_cap_wei: "5000000000000000000".into(), // 5 ETH per tx
-            daily_cap_wei: "20000000000000000000".into(),  // 20 ETH per day
+            daily_cap_wei: "20000000000000000000".into(), // 20 ETH per day
             authenticator_pubkey_hex: hex::encode(auth_pubkey.public_key().as_bytes()),
         })
         .await?;
@@ -271,7 +280,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("address:    {}", final_state.address);
     println!("validators: {}", final_state.installed_validators.len());
     for v in &final_state.installed_validators {
-        println!("  - {} (type {} prio {})", v.module_address, v.type_id, v.priority);
+        println!(
+            "  - {} (type {} prio {})",
+            v.module_address, v.type_id, v.priority
+        );
     }
 
     let accounts_list = passkey.list_smart_accounts().await?;

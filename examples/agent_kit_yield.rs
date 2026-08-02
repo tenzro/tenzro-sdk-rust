@@ -24,20 +24,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 1. List executable templates tagged "yield"
     println!("1. Discovering yield templates...");
-    let templates = marketplace.list_agent_templates(Some(true), Some(20), Some(0)).await?;
-    let yield_templates: Vec<_> = templates.iter()
+    let templates = marketplace
+        .list_agent_templates(Some(true), Some(20), Some(0))
+        .await?;
+    let yield_templates: Vec<_> = templates
+        .iter()
         .filter(|t| t.tags.iter().any(|tag| tag == "yield"))
         .collect();
     println!("   Found {} yield template(s)\n", yield_templates.len());
 
     // 2. Spawn the reference yield rebalancer
     println!("2. Spawning ref-yield-rebalancer-v1...");
-    let spawn_result = client.agent().spawn_agent_template(
-        "ref-yield-rebalancer-v1",
-        Some("SDK Example User"),
-        None,
-        None,
-    ).await?;
+    let spawn_result = client
+        .agent()
+        .spawn_agent_template(
+            "ref-yield-rebalancer-v1",
+            Some("SDK Example User"),
+            None,
+            None,
+        )
+        .await?;
 
     let agent_id = &spawn_result.agent_id;
     println!("   Agent ID:    {agent_id}");
@@ -45,7 +51,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 3. Dry-run the execution spec
     println!("3. Running execution spec (dry-run)...");
-    let run_result = client.agent().run_agent_template(agent_id, Some(1), true).await?;
+    let run_result = client
+        .agent()
+        .run_agent_template(agent_id, Some(1), true)
+        .await?;
 
     println!("   Iterations:  {}", run_result.iterations_completed);
     println!("   Result:      {}", run_result.result);

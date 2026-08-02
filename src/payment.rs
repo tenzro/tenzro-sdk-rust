@@ -99,11 +99,7 @@ impl PaymentClient {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn pay_mpp(
-        &self,
-        url: &str,
-        payer_did: Option<&str>,
-    ) -> SdkResult<PaymentReceipt> {
+    pub async fn pay_mpp(&self, url: &str, payer_did: Option<&str>) -> SdkResult<PaymentReceipt> {
         self.rpc
             .call(
                 "tenzro_payMpp",
@@ -134,11 +130,7 @@ impl PaymentClient {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn pay_x402(
-        &self,
-        url: &str,
-        payer_did: Option<&str>,
-    ) -> SdkResult<PaymentReceipt> {
+    pub async fn pay_x402(&self, url: &str, payer_did: Option<&str>) -> SdkResult<PaymentReceipt> {
         self.rpc
             .call(
                 "tenzro_payX402",
@@ -201,14 +193,20 @@ impl PaymentClient {
     }
 
     /// Pays via Visa TAP
-    pub async fn pay_visa_tap(&self, credential: serde_json::Value) -> SdkResult<serde_json::Value> {
+    pub async fn pay_visa_tap(
+        &self,
+        credential: serde_json::Value,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call("tenzro_payVisaTap", serde_json::json!(credential))
             .await
     }
 
     /// Pays via Mastercard Agent Pay
-    pub async fn pay_mastercard(&self, credential: serde_json::Value) -> SdkResult<serde_json::Value> {
+    pub async fn pay_mastercard(
+        &self,
+        credential: serde_json::Value,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call("tenzro_payMastercard", serde_json::json!(credential))
             .await

@@ -77,8 +77,7 @@ impl StreamingClient {
     ) -> SdkResult<StreamResult> {
         let endpoint = self.rpc.endpoint().ok_or_else(|| {
             crate::error::SdkError::ConnectionError(
-                "Streaming chat is HTTP-only; not available on the embedded backend"
-                    .to_string(),
+                "Streaming chat is HTTP-only; not available on the embedded backend".to_string(),
             )
         })?;
         let api_base = if endpoint.contains("rpc.tenzro.xyz") {
@@ -119,8 +118,7 @@ impl StreamingClient {
         use futures::StreamExt;
 
         while let Some(chunk_result) = stream.next().await {
-            let chunk = chunk_result
-                .map_err(|e| SdkError::ConnectionError(e.to_string()))?;
+            let chunk = chunk_result.map_err(|e| SdkError::ConnectionError(e.to_string()))?;
             let text = String::from_utf8_lossy(&chunk);
 
             // Parse SSE data lines
@@ -205,8 +203,7 @@ impl StreamingClient {
                             continue;
                         }
                         if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(data)
-                            && let Some(content) =
-                                parsed["choices"][0]["delta"]["content"].as_str()
+                            && let Some(content) = parsed["choices"][0]["delta"]["content"].as_str()
                             && tx.send(content.to_string()).await.is_err()
                         {
                             return;

@@ -254,10 +254,7 @@ impl NftClient {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn list_collections(
-        &self,
-        creator: Option<&str>,
-    ) -> SdkResult<Vec<CollectionInfo>> {
+    pub async fn list_collections(&self, creator: Option<&str>) -> SdkResult<Vec<CollectionInfo>> {
         let mut params = serde_json::Map::new();
 
         if let Some(c) = creator {

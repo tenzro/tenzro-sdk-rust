@@ -79,7 +79,7 @@ use crate::rpc::RpcClient;
 use crate::signer::{SignContext, Signer, SignerError};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
@@ -447,9 +447,7 @@ impl AppClient {
     /// Connect to a node's JSON-RPC endpoint (30s request timeout).
     pub async fn new(rpc_url: &str) -> SdkResult<Self> {
         let rpc = RpcClient::new(rpc_url, std::time::Duration::from_secs(30))?;
-        Ok(Self {
-            rpc: Arc::new(rpc),
-        })
+        Ok(Self { rpc: Arc::new(rpc) })
     }
 
     /// Build from an existing shared RPC client (used by `TenzroClient::app`).
@@ -547,7 +545,9 @@ impl AppClient {
             ));
         }
         if developer_did.is_empty() {
-            return Err(SdkError::InvalidParameter("developer_did is required".into()));
+            return Err(SdkError::InvalidParameter(
+                "developer_did is required".into(),
+            ));
         }
         if signing_pubkeys.is_empty() {
             return Err(SdkError::InvalidParameter(
@@ -617,10 +617,7 @@ impl AppClient {
     /// List all registered apps.
     pub async fn list_apps(&self) -> SdkResult<Vec<AppRecord>> {
         let v: Value = self.rpc.call("tenzro_listApps", json!({})).await?;
-        let apps = v
-            .get("apps")
-            .cloned()
-            .unwrap_or(Value::Array(Vec::new()));
+        let apps = v.get("apps").cloned().unwrap_or(Value::Array(Vec::new()));
         serde_json::from_value(apps).map_err(|_| SdkError::SerializationError)
     }
 
@@ -701,8 +698,7 @@ pub fn did_key_from_ed25519(verifying_key: &[u8; 32]) -> String {
 /// Minimal Bitcoin-alphabet base58 encoder (no checksum), matching the
 /// `bs58` crate's default alphabet used by `did:key`.
 fn base58btc_encode(input: &[u8]) -> String {
-    const ALPHABET: &[u8; 58] =
-        b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
     // Count leading zero bytes -> leading '1's.
     let zeros = input.iter().take_while(|&&b| b == 0).count();
     let mut digits: Vec<u8> = Vec::new();
@@ -849,8 +845,7 @@ mod tests {
 
     /// Test-only base58 decoder mirroring `base58btc_encode`.
     fn base58btc_decode(input: &str) -> Vec<u8> {
-        const ALPHABET: &[u8; 58] =
-            b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+        const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
         let mut map = [255u8; 128];
         for (i, &c) in ALPHABET.iter().enumerate() {
             map[c as usize] = i as u8;
@@ -883,8 +878,9 @@ mod tests {
         }];
         // Build a throwaway client without a live connection — validation is
         // pure and does not touch the RPC.
-        let rpc =
-            Arc::new(RpcClient::new("http://127.0.0.1:1", std::time::Duration::from_secs(1)).unwrap());
+        let rpc = Arc::new(
+            RpcClient::new("http://127.0.0.1:1", std::time::Duration::from_secs(1)).unwrap(),
+        );
         let c = AppClient::from_rpc(rpc);
 
         assert!(c.validate_register("", "did:x", &client_keys, 500).is_err());
@@ -914,8 +910,8 @@ mod tests {
     /// `SHA-256(preimage)` would NOT verify (guarding the prior bug).
     #[tokio::test]
     async fn envelope_signer_signs_raw_preimage() {
-        use tenzro_crypto::signatures::{verify, Signer as CryptoSigner};
-        use tenzro_crypto::{Ed25519SignerImpl, KeyPair, KeyType, PublicKey, Signature as CryptoSig};
+        use tenzro_crypto::signatures::{Ed25519SignerImpl, Signer as CryptoSigner, verify};
+        use tenzro_crypto::{KeyPair, KeyType, PublicKey, Signature as CryptoSig};
 
         struct RealEd25519(Ed25519SignerImpl);
         #[async_trait]
@@ -933,7 +929,8 @@ mod tests {
         let kp = KeyPair::generate(KeyType::Ed25519).unwrap();
         let vk: [u8; 32] = kp.public_key().as_bytes().try_into().unwrap();
         let did = did_key_from_ed25519(&vk);
-        let signer: Arc<dyn EnvelopeSigner> = Arc::new(RealEd25519(Ed25519SignerImpl::new(kp).unwrap()));
+        let signer: Arc<dyn EnvelopeSigner> =
+            Arc::new(RealEd25519(Ed25519SignerImpl::new(kp).unwrap()));
 
         let params = app_status_params("demo", true);
         let env = build_envelope(&signer, &did, METHOD_SET_APP_STATUS, &params)

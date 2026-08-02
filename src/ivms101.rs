@@ -22,7 +22,10 @@ impl Ivms101Client {
     /// Compute the canonical hash for a raw IVMS101 envelope JSON
     /// payload. Returns the 32-byte hex hash + a summary of the
     /// originating + beneficiary VASP DIDs + asset + amount.
-    pub async fn canonical_hash(&self, envelope: serde_json::Value) -> SdkResult<Ivms101HashResult> {
+    pub async fn canonical_hash(
+        &self,
+        envelope: serde_json::Value,
+    ) -> SdkResult<Ivms101HashResult> {
         self.rpc.call("tenzro_ivms101Hash", envelope).await
     }
 }

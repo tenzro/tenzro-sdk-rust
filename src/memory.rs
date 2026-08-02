@@ -18,8 +18,8 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::rpc::RpcClient;
 use crate::SdkResult;
+use crate::rpc::RpcClient;
 
 /// Kind of memory record.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

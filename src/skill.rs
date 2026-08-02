@@ -108,9 +108,8 @@ impl SkillClient {
     /// let skills = client.skill();
     /// let list = skills.list(Some(SkillFilter {
     ///     tag: Some("nlp".to_string()),
-    ///     creator_did: None,
     ///     limit: Some(20),
-    ///     offset: None,
+    ///     ..Default::default()
     /// })).await?;
     /// println!("Found {} skills", list.len());
     /// # Ok(())

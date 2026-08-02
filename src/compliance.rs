@@ -184,11 +184,7 @@ impl ComplianceClient {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn freeze_address(
-        &self,
-        token_id: &str,
-        address: &str,
-    ) -> SdkResult<FreezeResult> {
+    pub async fn freeze_address(&self, token_id: &str, address: &str) -> SdkResult<FreezeResult> {
         self.rpc
             .call(
                 "tenzro_freezeAddress",

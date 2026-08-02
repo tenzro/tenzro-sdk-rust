@@ -267,10 +267,7 @@ impl AgentPaymentClient {
             params["limit"] = serde_json::json!(n);
         }
         self.rpc
-            .call(
-                "tenzro_listAgentTransactions",
-                serde_json::json!([params]),
-            )
+            .call("tenzro_listAgentTransactions", serde_json::json!([params]))
             .await
     }
 }

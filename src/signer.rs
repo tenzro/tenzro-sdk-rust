@@ -251,11 +251,7 @@ pub trait Signer: Send + Sync {
     /// Signs `hash` and returns the [`Signature`]. The exact
     /// hashing scheme (raw, EIP-712, WebAuthn `clientDataJSON`)
     /// depends on the [`SignerKind`].
-    async fn sign(
-        &self,
-        hash: [u8; 32],
-        context: &SignContext,
-    ) -> Result<Signature, SignerError>;
+    async fn sign(&self, hash: [u8; 32], context: &SignContext) -> Result<Signature, SignerError>;
 }
 
 /// Builds the `validatorData` blob that an ERC-7579 validator module
@@ -394,11 +390,7 @@ mod tests {
         fn describe(&self) -> SignerKind {
             SignerKind::Custom("echo".into())
         }
-        async fn sign(
-            &self,
-            hash: [u8; 32],
-            _ctx: &SignContext,
-        ) -> Result<Signature, SignerError> {
+        async fn sign(&self, hash: [u8; 32], _ctx: &SignContext) -> Result<Signature, SignerError> {
             Ok(Signature {
                 bytes: hash.to_vec(),
                 aux: vec![],
@@ -409,10 +401,7 @@ mod tests {
     #[tokio::test]
     async fn echo_signer_round_trips() {
         let s = EchoSigner;
-        let sig = s
-            .sign([0x42; 32], &SignContext::default())
-            .await
-            .unwrap();
+        let sig = s.sign([0x42; 32], &SignContext::default()).await.unwrap();
         assert_eq!(sig.bytes, vec![0x42; 32]);
         match s.describe() {
             SignerKind::Custom(name) => assert_eq!(name, "echo"),

@@ -50,7 +50,7 @@
 
 use crate::rpc::RpcClient;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
 /// App-hosting client (sites, functions, machines, leases).
@@ -151,7 +151,9 @@ impl HostingClient {
         params.insert("site_id".into(), json!(site_id));
         params.insert("owner_did".into(), json!(owner_did));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_siteRemove", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_siteRemove", Value::Object(params))
+            .await
     }
 
     // ---- Hostname aliases -------------------------------------------------
@@ -168,7 +170,9 @@ impl HostingClient {
         params.insert("site_id".into(), json!(site_id));
         params.insert("owner_did".into(), json!(owner_did));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_siteSetAlias", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_siteSetAlias", Value::Object(params))
+            .await
     }
 
     /// Resolve a hostname to its alias record.
@@ -197,7 +201,9 @@ impl HostingClient {
         params.insert("hostname".into(), json!(hostname));
         params.insert("owner_did".into(), json!(owner_did));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_siteRemoveAlias", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_siteRemoveAlias", Value::Object(params))
+            .await
     }
 
     // ---- Ingress placement (which serving nodes hold a site) --------------
@@ -214,7 +220,9 @@ impl HostingClient {
         params.insert("site_id".into(), json!(site_id));
         params.insert("serving_nodes".into(), json!(serving_nodes));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_siteSetPlacement", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_siteSetPlacement", Value::Object(params))
+            .await
     }
 
     /// Get the ingress placement record for a site.
@@ -235,7 +243,9 @@ impl HostingClient {
         let mut params = Map::new();
         params.insert("site_id".into(), json!(site_id));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_siteRemovePlacement", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_siteRemovePlacement", Value::Object(params))
+            .await
     }
 
     // ---- Custom domains ---------------------------------------------------
@@ -253,7 +263,9 @@ impl HostingClient {
         params.insert("site_id".into(), json!(site_id));
         params.insert("owner_did".into(), json!(owner_did));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_siteClaimDomain", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_siteClaimDomain", Value::Object(params))
+            .await
     }
 
     /// Verify a claimed domain against its published DNS TXT proof.
@@ -267,7 +279,9 @@ impl HostingClient {
         params.insert("hostname".into(), json!(hostname));
         params.insert("owner_did".into(), json!(owner_did));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_siteVerifyDomain", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_siteVerifyDomain", Value::Object(params))
+            .await
     }
 
     /// Get a custom-domain record (status + DNS records).
@@ -296,7 +310,9 @@ impl HostingClient {
         params.insert("hostname".into(), json!(hostname));
         params.insert("owner_did".into(), json!(owner_did));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_siteRemoveDomain", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_siteRemoveDomain", Value::Object(params))
+            .await
     }
 
     // ---- Functions (wasi:http components) ---------------------------------
@@ -342,12 +358,18 @@ impl HostingClient {
     }
 
     /// Remove a function deployment. Owner-authenticated.
-    pub async fn remove_function(&self, id: &str, owner_did: &str) -> crate::error::SdkResult<Value> {
+    pub async fn remove_function(
+        &self,
+        id: &str,
+        owner_did: &str,
+    ) -> crate::error::SdkResult<Value> {
         let mut params = Map::new();
         params.insert("id".into(), json!(id));
         params.insert("owner_did".into(), json!(owner_did));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_functionRemove", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_functionRemove", Value::Object(params))
+            .await
     }
 
     // ---- Machines (Firecracker microVMs) ----------------------------------
@@ -396,12 +418,18 @@ impl HostingClient {
 
     /// Remove a machine deployment (stops any running microVM first).
     /// Owner-authenticated.
-    pub async fn remove_machine(&self, id: &str, owner_did: &str) -> crate::error::SdkResult<Value> {
+    pub async fn remove_machine(
+        &self,
+        id: &str,
+        owner_did: &str,
+    ) -> crate::error::SdkResult<Value> {
         let mut params = Map::new();
         params.insert("id".into(), json!(id));
         params.insert("owner_did".into(), json!(owner_did));
         self.envelope_into(&mut params);
-        self.rpc.call("tenzro_machineRemove", Value::Object(params)).await
+        self.rpc
+            .call("tenzro_machineRemove", Value::Object(params))
+            .await
     }
 
     /// Live run-state of a machine deployment.
@@ -490,7 +518,10 @@ impl PublishSiteBuilder<'_> {
         let mut params = Map::new();
         params.insert("name".into(), json!(self.name));
         params.insert("owner_did".into(), json!(self.owner_did));
-        params.insert("routes".into(), serde_json::to_value(&self.routes).unwrap_or(Value::Null));
+        params.insert(
+            "routes".into(),
+            serde_json::to_value(&self.routes).unwrap_or(Value::Null),
+        );
         if let Some(i) = self.index_path {
             params.insert("index_path".into(), json!(i));
         }

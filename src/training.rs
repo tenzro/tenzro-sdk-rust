@@ -186,10 +186,7 @@ impl TrainingInspectionClient {
 
     /// Fetch the sealed receipt for a finalized run. Returns `None`
     /// when the run is still active.
-    pub async fn get_receipt(
-        &self,
-        task_id: &str,
-    ) -> SdkResult<Option<TrainingReceipt>> {
+    pub async fn get_receipt(&self, task_id: &str) -> SdkResult<Option<TrainingReceipt>> {
         self.rpc
             .call(
                 "tenzro_training_getReceipt",
@@ -223,18 +220,6 @@ impl TrainingInspectionClient {
     }
 }
 
-/// Optional Confidential-tier enrollment payload — required when the
-/// task being enrolled into has a sealed-shard manifest installed.
-/// The attestation proves the trainer is running inside a TEE enclave
-/// whose pubkey + measurements were sealed into the manifest by the
-/// task sponsor.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct ConfidentialEnrollment {
-    pub attestation: String,
-    pub enclave_pubkey: String,
-    pub measurements_hex: String,
-}
-
 /// Write-side client for the Tenzro Train protocol. Backed by the
 /// `tenzro_training_postTask` / `enrollTrainer` / `submitOuterGradient`
 /// / `finalizeRound` / `installSealedManifest` RPCs.
@@ -249,10 +234,7 @@ impl TrainingClient {
     }
 
     /// Register a new training run with the local syncer.
-    pub async fn post_task(
-        &self,
-        task_spec: serde_json::Value,
-    ) -> SdkResult<serde_json::Value> {
+    pub async fn post_task(&self, task_spec: serde_json::Value) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_training_postTask",
@@ -261,37 +243,38 @@ impl TrainingClient {
             .await
     }
 
-    /// Enroll a trainer DID into an active training run. For
-    /// Confidential-tier tasks, pass `confidential` carrying the
-    /// trainer's TEE attestation + enclave pubkey + measurements.
+    /// Enroll a trainer DID into an active training run.
+    ///
+    /// Confidential-tier runs require `attestation`, a JSON-encoded
+    /// `TrainingAttestation` (`vendor`, `report_hex`, `program_hash`,
+    /// `shard_hash`). The node verifies the report against a pinned vendor
+    /// root, refuses simulated reports, and requires it to commit to the
+    /// enclave public key the sponsor wrapped this trainer's shard data key
+    /// to. The expected key and measurement come from the sealed manifest,
+    /// so the trainer declares nothing about its own enclave.
     pub async fn enroll_trainer(
         &self,
         task_id: &str,
         trainer_did: &str,
-        confidential: Option<&ConfidentialEnrollment>,
+        attestation: Option<&serde_json::Value>,
     ) -> SdkResult<serde_json::Value> {
         let mut params = serde_json::Map::new();
-        params.insert("task_id".into(), serde_json::Value::String(task_id.to_string()));
+        params.insert(
+            "task_id".into(),
+            serde_json::Value::String(task_id.to_string()),
+        );
         params.insert(
             "trainer_did".into(),
             serde_json::Value::String(trainer_did.to_string()),
         );
-        if let Some(c) = confidential {
-            params.insert(
-                "attestation".into(),
-                serde_json::Value::String(c.attestation.clone()),
-            );
-            params.insert(
-                "enclave_pubkey".into(),
-                serde_json::Value::String(c.enclave_pubkey.clone()),
-            );
-            params.insert(
-                "measurements_hex".into(),
-                serde_json::Value::String(c.measurements_hex.clone()),
-            );
+        if let Some(a) = attestation {
+            params.insert("attestation".into(), a.clone());
         }
         self.rpc
-            .call("tenzro_training_enrollTrainer", serde_json::Value::Object(params))
+            .call(
+                "tenzro_training_enrollTrainer",
+                serde_json::Value::Object(params),
+            )
             .await
     }
 

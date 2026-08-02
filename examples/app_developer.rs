@@ -18,9 +18,10 @@
 
 use async_trait::async_trait;
 use std::sync::Arc;
-use tenzro_crypto::{Ed25519SignerImpl, KeyPair, KeyType, Signer as CryptoSigner};
+use tenzro_crypto::signatures::Ed25519SignerImpl;
+use tenzro_crypto::{KeyPair, KeyType, Signer as CryptoSigner};
 use tenzro_sdk::app::{
-    did_key_from_ed25519, AppClient, AppSigningKeySpec, EnvelopeSigner, SettlementAuthorization,
+    AppClient, AppSigningKeySpec, EnvelopeSigner, SettlementAuthorization, did_key_from_ed25519,
 };
 use tenzro_sdk::signer::{SignContext, Signature, Signer, SignerError, SignerKind};
 
@@ -38,11 +39,7 @@ impl Signer for Ed25519SdkSigner {
         SignerKind::Ed25519
     }
 
-    async fn sign(
-        &self,
-        hash: [u8; 32],
-        _ctx: &SignContext,
-    ) -> Result<Signature, SignerError> {
+    async fn sign(&self, hash: [u8; 32], _ctx: &SignContext) -> Result<Signature, SignerError> {
         let sig = self
             .inner
             .sign(&hash)

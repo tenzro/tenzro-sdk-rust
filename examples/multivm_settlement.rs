@@ -16,10 +16,10 @@
 //!   4. drive a `tenzro_crossVmTransfer` (native → evm)
 //!   5. re-snapshot both addresses
 //!   6. assert the pointer-model invariants:
-//!        • native == evm_wtnzo       (EVM tracks native 1:1)
-//!        • native == daml_holding    (Canton tracks native 1:1)
-//!        • svm_wtnzo == native / 1e9 (SPL is 9-decimal truncation)
-//!        • sender_before == sender_after + receiver_after  (conservation)
+//!      • native == evm_wtnzo       (EVM tracks native 1:1)
+//!      • native == daml_holding    (Canton tracks native 1:1)
+//!      • svm_wtnzo == native / 1e9 (SPL is 9-decimal truncation)
+//!      • sender_before == sender_after + receiver_after  (conservation)
 //!
 //! Run with: `cargo run --example multivm_settlement`
 //!
@@ -29,8 +29,8 @@
 //! is a real view of the underlying balance — the post-transfer delta
 //! confirms it.
 
-use tenzro_sdk::{config::SdkConfig, types::Address, TenzroClient};
-use tokio::time::{sleep, Duration};
+use tenzro_sdk::{TenzroClient, config::SdkConfig, types::Address};
+use tokio::time::{Duration, sleep};
 
 const TRANSFER_AMOUNT_WEI: u128 = 1_000_000_000_000_000_000; // 1 TNZO
 const FAUCET_POLL_SECS: u64 = 180;
@@ -51,8 +51,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("1. Spawning sender and receiver identities...");
     let sender = provider_api.participate("").await?;
     let receiver = provider_api.participate("").await?;
-    let sender_addr =
-        Address::from_hex(&sender.address).ok_or("sender address parse failed")?;
+    let sender_addr = Address::from_hex(&sender.address).ok_or("sender address parse failed")?;
     println!("   sender   {}", sender.address);
     println!("   receiver {}\n", receiver.address);
 
@@ -102,9 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ------------------------------------------------------------------
     // 4. Cross-VM transfer (native → evm)
     // ------------------------------------------------------------------
-    println!(
-        "4. tenzro_crossVmTransfer 1 TNZO sender(native) → receiver(evm)..."
-    );
+    println!("4. tenzro_crossVmTransfer 1 TNZO sender(native) → receiver(evm)...");
     let result = token
         .cross_vm_transfer(
             "TNZO",
@@ -170,20 +167,11 @@ fn parse_u128(s: &str) -> Result<u128, Box<dyn std::error::Error>> {
 }
 
 fn print_balance(b: &tenzro_sdk::token::TokenBalance) {
-    println!(
-        "   native       {} wei",
-        b.native.balance_wei
-    );
-    println!(
-        "   evm_wtnzo    {} wei",
-        b.evm_wtnzo.balance_wei
-    );
+    println!("   native       {} wei", b.native.balance_wei);
+    println!("   evm_wtnzo    {} wei", b.evm_wtnzo.balance_wei);
     println!(
         "   svm_wtnzo    {} base units (9 dec)",
         b.svm_wtnzo.balance_base_units
     );
-    println!(
-        "   daml_holding {} wei",
-        b.daml_holding.amount_wei
-    );
+    println!("   daml_holding {} wei", b.daml_holding.amount_wei);
 }

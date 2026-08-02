@@ -23,7 +23,11 @@ impl McpHostClient {
     /// `sealed_secret_ref` is an opaque label the operator picks;
     /// it's referenced by MCP tool registrations via
     /// `upstream_auth.sealed_secret_ref`.
-    pub async fn store_secret(&self, sealed_secret_ref: &str, plaintext: &str) -> SdkResult<StoreSecretResponse> {
+    pub async fn store_secret(
+        &self,
+        sealed_secret_ref: &str,
+        plaintext: &str,
+    ) -> SdkResult<StoreSecretResponse> {
         self.rpc
             .call(
                 "tenzro_storeMcpSecret",

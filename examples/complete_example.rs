@@ -69,11 +69,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Estimated cost for inference: {} TNZO", cost);
 
     // Submit inference
-    let response = inference.request(
-        "gemma4-9b",
-        "Explain Tenzro Network in one sentence.",
-        Some(100),
-    ).await?;
+    let response = inference
+        .request(
+            "gemma4-9b",
+            "Explain Tenzro Network in one sentence.",
+            Some(100),
+        )
+        .await?;
     println!("Inference completed");
     println!("  Output: {}", response.output);
     println!();
@@ -90,24 +92,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ambient — set TENZRO_BEARER_JWT + TENZRO_DPOP_PROOF after onboarding
     // via `client.auth()`. Signing happens server-side against the holder's
     // MPC wallet, so no raw private key crosses the SDK surface.
-    let payer_addr = std::env::var("TENZRO_PAYER")
-        .unwrap_or_else(|_| "0x0000000000000000000000000000000000000000000000000000000000000001".to_string());
-    let escrow_tx_hash = settlement.create_escrow(
-        &payer_addr,
-        "0x0000000000000000000000000000000000000000000000000000000000000002",
-        1_000_000_000_000_000_000u128,
-        "TNZO",
-        u64::MAX,
-        "both_signatures",
-    ).await?;
+    let payer_addr = std::env::var("TENZRO_PAYER").unwrap_or_else(|_| {
+        "0x0000000000000000000000000000000000000000000000000000000000000001".to_string()
+    });
+    let escrow_tx_hash = settlement
+        .create_escrow(
+            &payer_addr,
+            "0x0000000000000000000000000000000000000000000000000000000000000002",
+            1_000_000_000_000_000_000u128,
+            "TNZO",
+            u64::MAX,
+            "both_signatures",
+        )
+        .await?;
     println!("CreateEscrow tx: {}", escrow_tx_hash);
 
     // Open payment channel
-    let channel_id = settlement.open_payment_channel(
-        &payer_addr,
-        "0x0000000000000000000000000000000000000001",
-        10000000,
-    ).await?;
+    let channel_id = settlement
+        .open_payment_channel(
+            &payer_addr,
+            "0x0000000000000000000000000000000000000001",
+            10000000,
+        )
+        .await?;
     println!("Opened payment channel: {}", channel_id);
     println!();
 
@@ -123,20 +130,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // hybrid wallet (FROST + ML-DSA-65); the `creator` is the address
     // that owns it.
     let creator = "0x0000000000000000000000000000000000000000000000000000000000000001";
-    let reg_response = agent.register(
-        "Analytics Agent",
-        creator,
-        &["nlp", "data"],
-    ).await?;
-    println!("Registered agent: {} ({})", reg_response.agent_id, reg_response.tenzro_did);
+    let reg_response = agent
+        .register("Analytics Agent", creator, &["nlp", "data"])
+        .await?;
+    println!(
+        "Registered agent: {} ({})",
+        reg_response.agent_id, reg_response.tenzro_did
+    );
 
     // Send a message to the same agent. Unsigned form requires an
     // enable_signing == false router; for production use
     // send_message_signed() with both Ed25519 and ML-DSA-65 signatures.
     let msg_response = agent
-        .send_message(&reg_response.agent_id, &reg_response.agent_id, "Analyze latest transactions")
+        .send_message(
+            &reg_response.agent_id,
+            &reg_response.agent_id,
+            "Analyze latest transactions",
+        )
         .await?;
-    println!("Message accepted: {} (signed: {})", msg_response.message_id, msg_response.signed);
+    println!(
+        "Message accepted: {} (signed: {})",
+        msg_response.message_id, msg_response.signed
+    );
     println!();
 
     // ========================================
@@ -148,27 +163,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let governance = client.governance();
 
     // Check voting power
-    let voting_power = governance.get_voting_power("0x0000000000000000000000000000000000000000").await?;
+    let voting_power = governance
+        .get_voting_power("0x0000000000000000000000000000000000000000")
+        .await?;
     println!("  Voting power: {} wei", voting_power.voting_power);
 
     // Create proposal
-    let proposal = governance.create_proposal(
-        "Network Upgrade Proposal",
-        "Upgrade network to support advanced AI features",
-        "parameter_change",
-        "0x0000000000000000000000000000000000000000",
-    ).await?;
+    let proposal = governance
+        .create_proposal(
+            "Network Upgrade Proposal",
+            "Upgrade network to support advanced AI features",
+            "parameter_change",
+            "0x0000000000000000000000000000000000000000",
+        )
+        .await?;
     println!("Created proposal: {}", proposal.proposal_id);
 
     // Vote on proposal
     // Signature-gated: sign "tenzro:vote:{proposal_id}:for" with the voter's key.
-    let vote = governance.vote(
-        &proposal.proposal_id,
-        "0x0000000000000000000000000000000000000000",
-        "for",
-        "<hex-signature>",
-        "<hex-public-key>",
-    ).await?;
+    let vote = governance
+        .vote(
+            &proposal.proposal_id,
+            "0x0000000000000000000000000000000000000000",
+            "for",
+            "<hex-signature>",
+            "<hex-public-key>",
+        )
+        .await?;
     println!("Voted on proposal (power used: {})", vote.voting_power);
     println!();
 

@@ -107,10 +107,7 @@ impl StorageClient {
     pub async fn charge_epoch(&self, deal_id: &str) -> SdkResult<ChargeOutcome> {
         let result = self
             .rpc
-            .call(
-                "tenzro_storageChargeEpoch",
-                json!([{ "deal_id": deal_id }]),
-            )
+            .call("tenzro_storageChargeEpoch", json!([{ "deal_id": deal_id }]))
             .await?;
         serde_json::from_value(result)
             .map_err(|e| SdkError::RpcError(format!("Failed to parse charge outcome: {}", e)))

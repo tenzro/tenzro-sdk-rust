@@ -8,9 +8,7 @@
 //! - Inspecting the signed CortexReceipt
 //! - Computing cost via CortexPricing
 
-use tenzro_sdk::cortex::{
-    AttestationRequirement, CortexPricing, CortexRequest, ReasoningTier,
-};
+use tenzro_sdk::cortex::{AttestationRequirement, CortexPricing, CortexRequest, ReasoningTier};
 use tenzro_sdk::{TenzroClient, config::SdkConfig};
 
 #[tokio::main]
@@ -53,7 +51,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let model_id = "openmythos-3b";
     println!("Submitting Standard-tier reasoning request to {model_id}...");
     match cortex
-        .reason(model_id, "What is the capital of France?", ReasoningTier::Standard)
+        .reason(
+            model_id,
+            "What is the capital of France?",
+            ReasoningTier::Standard,
+        )
         .await
     {
         Ok(resp) => {
@@ -95,8 +97,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     match cortex.reason_with_request(&req).await {
         Ok(resp) => {
-            println!("  receipt.tee_quote present: {}", resp.receipt.tee_quote.is_some());
-            println!("  receipt.zk_proof present: {}", resp.receipt.zk_proof.is_some());
+            println!(
+                "  receipt.tee_quote present: {}",
+                resp.receipt.tee_quote.is_some()
+            );
+            println!(
+                "  receipt.zk_proof present: {}",
+                resp.receipt.zk_proof.is_some()
+            );
             println!("  price_tnzo={}", resp.price_tnzo);
         }
         Err(e) => println!("  (failed: {e})"),

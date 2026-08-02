@@ -3,7 +3,6 @@
 //! This module provides identity management functionality for
 //! TDIP (Tenzro Decentralized Identity Protocol) identities.
 
-use crate::app::EnvelopeSigner;
 use crate::error::SdkResult;
 use crate::rpc::RpcClient;
 use serde::{Deserialize, Serialize};
@@ -123,10 +122,7 @@ impl IdentityClient {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn resolve_did_document(
-        &self,
-        did: &str,
-    ) -> SdkResult<serde_json::Value> {
+    pub async fn resolve_did_document(&self, did: &str) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_resolveDidDocument",
@@ -212,8 +208,7 @@ impl IdentityClient {
         });
         if let Some(pv) = proof_value {
             params["proof_value"] = serde_json::json!(pv);
-            params["proof_type"] =
-                serde_json::json!(proof_type.unwrap_or("Ed25519Signature2020"));
+            params["proof_type"] = serde_json::json!(proof_type.unwrap_or("Ed25519Signature2020"));
         }
         self.rpc.call("tenzro_addCredential", params).await
     }
@@ -233,8 +228,7 @@ impl IdentityClient {
     ) -> SdkResult<serde_json::Value> {
         let claims_canonical = serde_json::to_vec(claims)
             .map_err(|e| crate::error::SdkError::InvalidParameter(e.to_string()))?;
-        let params =
-            identity_credential_params(did, credential_type, issuer, &claims_canonical);
+        let params = identity_credential_params(did, credential_type, issuer, &claims_canonical);
         let env =
             crate::app::build_envelope(signer, issuer, "tenzro_addCredential", &params).await?;
         let proof_value = if sign_proof {
@@ -373,10 +367,7 @@ impl IdentityClient {
     /// * `did` - The DID to resolve
     pub async fn resolve_did(&self, did: &str) -> SdkResult<IdentityInfo> {
         self.rpc
-            .call(
-                "tenzro_resolveDid",
-                serde_json::json!([{ "did": did }]),
-            )
+            .call("tenzro_resolveDid", serde_json::json!([{ "did": did }]))
             .await
     }
 

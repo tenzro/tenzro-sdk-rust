@@ -65,7 +65,10 @@ impl UrwaClient {
 
     /// Admin-gated: freeze a specific amount of `token_id` on the
     /// given account. Optional `reason` is recorded for audit.
-    pub async fn set_frozen_tokens(&self, req: UrwaSetFrozenRequest) -> SdkResult<UrwaFrozenRecord> {
+    pub async fn set_frozen_tokens(
+        &self,
+        req: UrwaSetFrozenRequest,
+    ) -> SdkResult<UrwaFrozenRecord> {
         self.rpc
             .call("tenzro_urwaSetFrozenTokens", serde_json::json!([req]))
             .await

@@ -59,7 +59,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 2. (Solvers submit bids out-of-band.) Auto-rank by ERC-8004 reputation,
     //    then price, then eta.
     let assigned = capital
-        .assign(intent_id, None, true, Some("0xPAYER"), Some("0xCUSTODY_VAULT"))
+        .assign(
+            intent_id,
+            None,
+            true,
+            Some("0xPAYER"),
+            Some("0xCUSTODY_VAULT"),
+        )
         .await?;
     println!("assigned: {assigned}");
 

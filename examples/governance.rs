@@ -22,7 +22,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Check voting power
     println!("Checking voting power...");
-    let voting_power = governance.get_voting_power("0x0000000000000000000000000000000000000000").await?;
+    let voting_power = governance
+        .get_voting_power("0x0000000000000000000000000000000000000000")
+        .await?;
     println!("Your voting power: {} wei\n", voting_power.voting_power);
 
     // List existing proposals
@@ -42,24 +44,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Create a parameter change proposal
     println!("Creating a parameter change proposal...");
-    let proposal = governance.create_proposal(
-        "Increase Block Size Limit",
-        "This proposal suggests increasing the block size limit from 1MB to 2MB.",
-        "parameter_change",
-        "0x0000000000000000000000000000000000000000",
-    ).await?;
+    let proposal = governance
+        .create_proposal(
+            "Increase Block Size Limit",
+            "This proposal suggests increasing the block size limit from 1MB to 2MB.",
+            "parameter_change",
+            "0x0000000000000000000000000000000000000000",
+        )
+        .await?;
 
     println!("Proposal created!");
     println!("  Proposal ID: {}\n", proposal.proposal_id);
 
     // Create a treasury grant proposal
     println!("Creating a treasury grant proposal...");
-    let grant_proposal = governance.create_proposal(
-        "Community Development Grant",
-        "Grant 100,000 TNZO to fund community-driven development initiatives for Q1 2026.",
-        "treasury_grant",
-        "0x0000000000000000000000000000000000000000",
-    ).await?;
+    let grant_proposal = governance
+        .create_proposal(
+            "Community Development Grant",
+            "Grant 100,000 TNZO to fund community-driven development initiatives for Q1 2026.",
+            "treasury_grant",
+            "0x0000000000000000000000000000000000000000",
+        )
+        .await?;
 
     println!("Grant proposal created!");
     println!("  Proposal ID: {}\n", grant_proposal.proposal_id);
@@ -69,13 +75,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Votes are signature-gated: sign "tenzro:vote:{proposal_id}:for" with the
     // voter's key. Placeholder signature/public key shown here — the node
     // rejects votes whose signature does not verify against the voter address.
-    let vote_receipt = governance.vote(
-        &proposal.proposal_id,
-        "0x0000000000000000000000000000000000000000",
-        "for",
-        "<hex-signature>",
-        "<hex-public-key>",
-    ).await?;
+    let vote_receipt = governance
+        .vote(
+            &proposal.proposal_id,
+            "0x0000000000000000000000000000000000000000",
+            "for",
+            "<hex-signature>",
+            "<hex-public-key>",
+        )
+        .await?;
     println!("Vote cast successfully!");
     println!("  Voting power used: {}", vote_receipt.voting_power);
     println!("  Vote: For");
@@ -83,13 +91,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Vote on the grant proposal
     println!("Voting on the grant proposal...");
-    let grant_vote = governance.vote(
-        &grant_proposal.proposal_id,
-        "0x0000000000000000000000000000000000000000",
-        "abstain",
-        "<hex-signature>",
-        "<hex-public-key>",
-    ).await?;
+    let grant_vote = governance
+        .vote(
+            &grant_proposal.proposal_id,
+            "0x0000000000000000000000000000000000000000",
+            "abstain",
+            "<hex-signature>",
+            "<hex-public-key>",
+        )
+        .await?;
     println!("Vote cast successfully!");
     println!("  Voting power used: {}", grant_vote.voting_power);
     println!("  Vote: Abstain\n");

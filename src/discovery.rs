@@ -25,7 +25,9 @@ impl DiscoveryClient {
     /// IBC-Eureka commitment domain tag (the on-EVM `IBC_VERIFY`
     /// precompile at `0x1020` prepends this when hashing outcomes).
     pub async fn ibc_eureka_commitment_tag(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_ibcEurekaCommitmentTag", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_ibcEurekaCommitmentTag", serde_json::json!([]))
+            .await
     }
 
     /// NEAR Chain Signatures `epsilon` derivation for a
@@ -48,19 +50,26 @@ impl DiscoveryClient {
 
     /// Supported BitVM2 / Clementine verifier kinds.
     pub async fn bitvm2_verifier_kinds(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_bitvm2VerifierKinds", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_bitvm2VerifierKinds", serde_json::json!([]))
+            .await
     }
 
     /// Default Hyperbridge mint-control policy (post-2026-04-13 hardening).
     pub async fn hyperbridge_mint_controls_default(&self) -> SdkResult<serde_json::Value> {
         self.rpc
-            .call("tenzro_hyperbridgeMintControlsDefault", serde_json::json!([]))
+            .call(
+                "tenzro_hyperbridgeMintControlsDefault",
+                serde_json::json!([]),
+            )
             .await
     }
 
     /// Verified Stargate V2 Hydra pools.
     pub async fn stargate_v2_known_pools(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_stargateV2KnownPools", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_stargateV2KnownPools", serde_json::json!([]))
+            .await
     }
 
     /// Methods this Universal Resolver instance can resolve.
@@ -75,7 +84,9 @@ impl DiscoveryClient {
         &self,
         message: SiwtBuildPayload,
     ) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_siwtBuildMessage", serde_json::json!([message])).await
+        self.rpc
+            .call("tenzro_siwtBuildMessage", serde_json::json!([message]))
+            .await
     }
 
     /// Parse a SIWT canonical-form message.
@@ -112,12 +123,16 @@ impl DiscoveryClient {
 
     /// MPC pre-signing pool stats (one entry per active group).
     pub async fn mpc_presign_stats(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_mpcPresignStats", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_mpcPresignStats", serde_json::json!([]))
+            .await
     }
 
     /// MPC PKR scheduler snapshots (one entry per active group).
     pub async fn mpc_pkr_status(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_mpcPkrStatus", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_mpcPkrStatus", serde_json::json!([]))
+            .await
     }
 
     /// Read the global-supply policy for an asset.
@@ -265,20 +280,26 @@ impl DiscoveryClient {
     /// Returns `{ local_peers: [..], count, available }`; `available` is
     /// false when local discovery is not running.
     pub async fn local_peers(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_localPeers", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_localPeers", serde_json::json!([]))
+            .await
     }
 
     /// This node's sustained connectivity tier (`direct` / `relay_only` /
     /// `unreachable`). Returns `{ tier, available }`.
     pub async fn node_reachability(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_nodeReachability", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_nodeReachability", serde_json::json!([]))
+            .await
     }
 
     /// This node's hardware self-profile from the ggml device API: build
     /// commit, CPU arch, OS, devices, and the derived serving VRAM / backend /
     /// capability key.
     pub async fn node_profile(&self) -> SdkResult<serde_json::Value> {
-        self.rpc.call("tenzro_nodeProfile", serde_json::json!([])).await
+        self.rpc
+            .call("tenzro_nodeProfile", serde_json::json!([]))
+            .await
     }
 
     /// Deterministic cluster placement for a model across candidate members.

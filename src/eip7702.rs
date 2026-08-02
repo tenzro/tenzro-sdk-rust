@@ -87,10 +87,7 @@ impl Eip7702Client {
     /// Build the 23-byte EIP-7702 delegation designator
     /// (`0xef0100 || delegate_address`) that gets written into the EOA's
     /// code slot once an authorization is accepted.
-    pub async fn build_designator(
-        &self,
-        delegate_address: &str,
-    ) -> SdkResult<Eip7702Designator> {
+    pub async fn build_designator(&self, delegate_address: &str) -> SdkResult<Eip7702Designator> {
         self.rpc
             .call(
                 "tenzro_eip7702BuildDesignator",
@@ -105,10 +102,7 @@ impl Eip7702Client {
     /// extract the delegate address if it is a valid EIP-7702
     /// designator. Returns `{ is_designator: false, delegate_address:
     /// null }` for code that is not a 7702 designator.
-    pub async fn parse_designator(
-        &self,
-        code: &str,
-    ) -> SdkResult<Eip7702ParsedDesignator> {
+    pub async fn parse_designator(&self, code: &str) -> SdkResult<Eip7702ParsedDesignator> {
         self.rpc
             .call(
                 "tenzro_eip7702ParseDesignator",

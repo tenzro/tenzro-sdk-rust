@@ -23,16 +23,14 @@
 //! cargo run --example passkey_sign_smoke
 //! ```
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
 use tenzro_crypto::p256::{P256KeyPair, P256Signer};
 use tenzro_crypto::pq::MlDsaSigningKey;
-use tenzro_sdk::config::SdkConfig;
-use tenzro_sdk::passkey_client::{
-    EnrollPasskeyParams, SignWithPasskeyParams,
-};
 use tenzro_sdk::TenzroClient;
+use tenzro_sdk::config::SdkConfig;
+use tenzro_sdk::passkey_client::{EnrollPasskeyParams, SignWithPasskeyParams};
 
 fn build_client_data_json(challenge_b64url: &str, origin: &str) -> Vec<u8> {
     // Key order matches what the verifier expects when parsing
@@ -65,8 +63,8 @@ fn webauthn_prehash(authenticator_data: &[u8], client_data_json: &[u8]) -> [u8; 
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let endpoint = std::env::var("TENZRO_RPC_URL")
-        .unwrap_or_else(|_| "https://rpc.tenzro.xyz".to_string());
+    let endpoint =
+        std::env::var("TENZRO_RPC_URL").unwrap_or_else(|_| "https://rpc.tenzro.xyz".to_string());
     println!("===== passkey SIGN smoke against {} =====", endpoint);
 
     let mut cfg = SdkConfig::testnet();
@@ -116,7 +114,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // would, then sign it.
     let rp_id = "wallet.tenzro.xyz";
     let origin = "https://wallet.tenzro.xyz";
-    let challenge_b64 = URL_SAFE_NO_PAD.encode(&op_hash);
+    let challenge_b64 = URL_SAFE_NO_PAD.encode(op_hash);
     println!("  challenge_b64url:      {}", challenge_b64);
 
     let authenticator_data = build_authenticator_data(rp_id, 1);

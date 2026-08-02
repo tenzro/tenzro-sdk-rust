@@ -6,7 +6,7 @@
 //! - Opening payment channels
 //! - Submitting settlement requests
 
-use tenzro_sdk::{TenzroClient, SettlementRequest, config::SdkConfig};
+use tenzro_sdk::{SettlementRequest, TenzroClient, config::SdkConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -34,17 +34,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Signing happens server-side against the holder's MPC wallet — no raw
     // private key crosses the SDK surface.
     println!("Creating an on-chain escrow (signed CreateEscrow)...");
-    let payer_addr = std::env::var("TENZRO_PAYER")
-        .unwrap_or_else(|_| "0x0000000000000000000000000000000000000000000000000000000000000001".to_string());
+    let payer_addr = std::env::var("TENZRO_PAYER").unwrap_or_else(|_| {
+        "0x0000000000000000000000000000000000000000000000000000000000000001".to_string()
+    });
 
-    let create_tx_hash = settlement.create_escrow(
-        &payer_addr,
-        "0x0000000000000000000000000000000000000000000000000000000000000002",
-        1_000_000_000_000_000_000u128,         // 1 TNZO in wei
-        "TNZO",
-        u64::MAX,                              // expires_at (no expiry)
-        "both_signatures",
-    ).await?;
+    let create_tx_hash = settlement
+        .create_escrow(
+            &payer_addr,
+            "0x0000000000000000000000000000000000000000000000000000000000000002",
+            1_000_000_000_000_000_000u128, // 1 TNZO in wei
+            "TNZO",
+            u64::MAX, // expires_at (no expiry)
+            "both_signatures",
+        )
+        .await?;
 
     println!("CreateEscrow tx submitted: {}", create_tx_hash);
     println!("  Amount: 1 TNZO");
@@ -57,11 +60,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Open a payment channel
     println!("Opening a micropayment channel...");
-    let channel_id = settlement.open_payment_channel(
-        &payer_addr,
-        "0x0000000000000000000000000000000000000001",
-        10000000,
-    ).await?;
+    let channel_id = settlement
+        .open_payment_channel(
+            &payer_addr,
+            "0x0000000000000000000000000000000000000001",
+            10000000,
+        )
+        .await?;
 
     println!("Payment channel opened: {}", channel_id);
     println!("  Initial deposit: 10000000 TNZO\n");

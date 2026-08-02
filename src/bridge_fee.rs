@@ -91,10 +91,7 @@ impl BridgeFeeClient {
     /// Chainlink/bridge analytics aggregate.
     pub async fn list_analytics(&self) -> SdkResult<BridgeAnalyticsList> {
         self.rpc
-            .call(
-                "tenzro_listBridgeAnalytics",
-                serde_json::Value::Null,
-            )
+            .call("tenzro_listBridgeAnalytics", serde_json::Value::Null)
             .await
     }
 
@@ -215,7 +212,10 @@ pub struct GetPriceRequest {
 
 impl GetPriceRequest {
     pub fn symbol(symbol: impl Into<String>) -> Self {
-        Self { symbol: Some(symbol.into()), symbols: Vec::new() }
+        Self {
+            symbol: Some(symbol.into()),
+            symbols: Vec::new(),
+        }
     }
 
     pub fn symbols(symbols: impl IntoIterator<Item = impl Into<String>>) -> Self {

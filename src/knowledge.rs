@@ -21,29 +21,20 @@ impl KnowledgeClient {
     }
 
     pub async fn register(&self, params: RegisterKnowledgeParams) -> SdkResult<KnowledgeInfo> {
-        let v = serde_json::to_value(&params).map_err(|_| {
-            crate::error::SdkError::SerializationError
-        })?;
+        let v = serde_json::to_value(&params)
+            .map_err(|_| crate::error::SdkError::SerializationError)?;
         self.rpc.call("tenzro_registerKnowledge", v).await
     }
 
-    pub async fn list(
-        &self,
-        filter: Option<KnowledgeFilter>,
-    ) -> SdkResult<Vec<KnowledgeInfo>> {
-        let v = serde_json::to_value(&filter.unwrap_or_default()).map_err(|_| {
-            crate::error::SdkError::SerializationError
-        })?;
+    pub async fn list(&self, filter: Option<KnowledgeFilter>) -> SdkResult<Vec<KnowledgeInfo>> {
+        let v = serde_json::to_value(filter.unwrap_or_default())
+            .map_err(|_| crate::error::SdkError::SerializationError)?;
         self.rpc.call("tenzro_listKnowledge", v).await
     }
 
-    pub async fn search(
-        &self,
-        filter: KnowledgeFilter,
-    ) -> SdkResult<Vec<KnowledgeInfo>> {
-        let v = serde_json::to_value(&filter).map_err(|_| {
-            crate::error::SdkError::SerializationError
-        })?;
+    pub async fn search(&self, filter: KnowledgeFilter) -> SdkResult<Vec<KnowledgeInfo>> {
+        let v = serde_json::to_value(&filter)
+            .map_err(|_| crate::error::SdkError::SerializationError)?;
         self.rpc.call("tenzro_searchKnowledge", v).await
     }
 
@@ -60,9 +51,8 @@ impl KnowledgeClient {
         &self,
         params: UseKnowledgeParams,
     ) -> SdkResult<KnowledgeInvocationResult> {
-        let v = serde_json::to_value(&params).map_err(|_| {
-            crate::error::SdkError::SerializationError
-        })?;
+        let v = serde_json::to_value(&params)
+            .map_err(|_| crate::error::SdkError::SerializationError)?;
         self.rpc.call("tenzro_useKnowledge", v).await
     }
 }

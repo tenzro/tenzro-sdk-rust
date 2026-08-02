@@ -62,14 +62,10 @@ impl MarketplaceClient {
             )
             .await?;
 
-        let templates_value = value
-            .get("templates")
-            .cloned()
-            .unwrap_or(value);
+        let templates_value = value.get("templates").cloned().unwrap_or(value);
 
-        serde_json::from_value(templates_value).map_err(|e| {
-            SdkError::RpcError(format!("Failed to parse Vec<AgentTemplate>: {}", e))
-        })
+        serde_json::from_value(templates_value)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse Vec<AgentTemplate>: {}", e)))
     }
 
     /// Registers a new agent template on the marketplace.
@@ -130,9 +126,8 @@ impl MarketplaceClient {
             )
             .await?;
 
-        serde_json::from_value(value).map_err(|e| {
-            SdkError::RpcError(format!("Failed to parse AgentTemplate: {}", e))
-        })
+        serde_json::from_value(value)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse AgentTemplate: {}", e)))
     }
 
     /// Invokes (runs) a spawned agent template through its full task cycle.
@@ -164,10 +159,7 @@ impl MarketplaceClient {
         }
 
         self.rpc
-            .call(
-                "tenzro_runAgentTemplate",
-                serde_json::Value::Object(params),
-            )
+            .call("tenzro_runAgentTemplate", serde_json::Value::Object(params))
             .await
     }
 
@@ -211,10 +203,7 @@ impl MarketplaceClient {
     }
 
     /// Searches agent templates by free-text query
-    pub async fn search_agent_templates(
-        &self,
-        query: &str,
-    ) -> SdkResult<serde_json::Value> {
+    pub async fn search_agent_templates(&self, query: &str) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_searchAgentTemplates",
@@ -246,8 +235,7 @@ impl MarketplaceClient {
             )
             .await?;
 
-        serde_json::from_value(value).map_err(|e| {
-            SdkError::RpcError(format!("Failed to parse AgentTemplate: {}", e))
-        })
+        serde_json::from_value(value)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse AgentTemplate: {}", e)))
     }
 }

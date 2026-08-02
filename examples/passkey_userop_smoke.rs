@@ -16,16 +16,16 @@
 //! cargo run --example passkey_userop_smoke
 //! ```
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use tenzro_crypto::keccak256;
 use tenzro_crypto::p256::{P256KeyPair, P256Signer};
 use tenzro_crypto::pq::MlDsaSigningKey;
+use tenzro_sdk::TenzroClient;
 use tenzro_sdk::config::SdkConfig;
 use tenzro_sdk::passkey_client::EnrollPasskeyParams;
-use tenzro_sdk::TenzroClient;
 
 // EIP-712 type hash for UserOperation v0.8 — copied bit-for-bit from
 // `tenzro_vm::account_abstraction::user_operation_type_hash` so the
@@ -169,8 +169,8 @@ fn build_client_data_json(challenge_b64url: &str, origin: &str) -> Vec<u8> {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let endpoint = std::env::var("TENZRO_RPC_URL")
-        .unwrap_or_else(|_| "https://rpc.tenzro.xyz".to_string());
+    let endpoint =
+        std::env::var("TENZRO_RPC_URL").unwrap_or_else(|_| "https://rpc.tenzro.xyz".to_string());
     println!("===== ERC-4337 v0.8 UserOp + passkey smoke =====");
     println!("endpoint: {}", endpoint);
 
@@ -201,7 +201,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .await?;
     println!("  smart_account: {}", enroll.smart_account_address);
-    let sa_hex = enroll.smart_account_address.trim_start_matches("0x").to_string();
+    let sa_hex = enroll
+        .smart_account_address
+        .trim_start_matches("0x")
+        .to_string();
     let sa_bytes = hex::decode(&sa_hex)?;
 
     // ── 2. Build a no-op UserOperation ──
@@ -297,16 +300,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "params": payload,
     });
 
-    let url = std::env::var("TENZRO_RPC_URL")
-        .unwrap_or_else(|_| "https://rpc.tenzro.xyz".to_string());
+    let url =
+        std::env::var("TENZRO_RPC_URL").unwrap_or_else(|_| "https://rpc.tenzro.xyz".to_string());
     let http = reqwest::Client::new();
-    let resp: serde_json::Value = http
-        .post(&url)
-        .json(&rpc_req)
-        .send()
-        .await?
-        .json()
-        .await?;
+    let resp: serde_json::Value = http.post(&url).json(&rpc_req).send().await?.json().await?;
     println!("  response: {}", serde_json::to_string_pretty(&resp)?);
 
     if resp.get("error").is_some() {

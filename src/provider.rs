@@ -6,7 +6,7 @@
 use crate::error::{SdkError, SdkResult};
 use crate::rpc::RpcClient;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 /// Provider client for network participation and model serving
@@ -38,7 +38,10 @@ impl ProviderClient {
     /// # }
     /// ```
     pub async fn participate(&self, password: &str) -> SdkResult<ParticipateResponse> {
-        let result = self.rpc.call("tenzro_participate", json!([password])).await?;
+        let result = self
+            .rpc
+            .call("tenzro_participate", json!([password]))
+            .await?;
         serde_json::from_value(result)
             .map_err(|e| SdkError::RpcError(format!("Failed to parse participate response: {}", e)))
     }
@@ -64,9 +67,8 @@ impl ProviderClient {
             .rpc
             .call("tenzro_downloadModel", json!({ "model_id": model_id }))
             .await?;
-        serde_json::from_value(result).map_err(|e| {
-            SdkError::RpcError(format!("Failed to parse download status: {}", e))
-        })
+        serde_json::from_value(result)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse download status: {}", e)))
     }
 
     /// Download a model from a specific source class.
@@ -102,9 +104,8 @@ impl ProviderClient {
                 json!({ "model_id": model_id, "source": source }),
             )
             .await?;
-        serde_json::from_value(result).map_err(|e| {
-            SdkError::RpcError(format!("Failed to parse download status: {}", e))
-        })
+        serde_json::from_value(result)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse download status: {}", e)))
     }
 
     /// Get download progress for a model
@@ -126,11 +127,13 @@ impl ProviderClient {
     pub async fn get_download_progress(&self, model_id: &str) -> SdkResult<DownloadProgress> {
         let result = self
             .rpc
-            .call("tenzro_getDownloadProgress", json!({ "model_id": model_id }))
+            .call(
+                "tenzro_getDownloadProgress",
+                json!({ "model_id": model_id }),
+            )
             .await?;
-        serde_json::from_value(result).map_err(|e| {
-            SdkError::RpcError(format!("Failed to parse download progress: {}", e))
-        })
+        serde_json::from_value(result)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse download progress: {}", e)))
     }
 
     /// Start serving a model on the network with default placement.
@@ -158,7 +161,8 @@ impl ProviderClient {
     /// # }
     /// ```
     pub async fn serve_model(&self, model_id: &str) -> SdkResult<()> {
-        self.serve_model_with(model_id, ServeOptions::default()).await
+        self.serve_model_with(model_id, ServeOptions::default())
+            .await
     }
 
     /// Start serving a model with explicit placement and visibility options.
@@ -173,11 +177,7 @@ impl ProviderClient {
     ///
     /// Use [`Discovery::cluster_plan`](crate::discovery::Discovery::cluster_plan)
     /// first to preview the layer split before serving.
-    pub async fn serve_model_with(
-        &self,
-        model_id: &str,
-        opts: ServeOptions,
-    ) -> SdkResult<()> {
+    pub async fn serve_model_with(&self, model_id: &str, opts: ServeOptions) -> SdkResult<()> {
         let mut params = serde_json::Map::new();
         params.insert("model_id".into(), json!(model_id));
         if opts.force_cluster {
@@ -262,7 +262,11 @@ impl ProviderClient {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn chat(&self, model_id: &str, messages: Vec<ChatMessage>) -> SdkResult<ChatResponse> {
+    pub async fn chat(
+        &self,
+        model_id: &str,
+        messages: Vec<ChatMessage>,
+    ) -> SdkResult<ChatResponse> {
         let result = self
             .rpc
             .call(
@@ -329,10 +333,12 @@ impl ProviderClient {
     /// # }
     /// ```
     pub async fn get_hardware_profile(&self) -> SdkResult<HardwareProfile> {
-        let result = self.rpc.call("tenzro_getHardwareProfile", json!([])).await?;
-        serde_json::from_value(result).map_err(|e| {
-            SdkError::RpcError(format!("Failed to parse hardware profile: {}", e))
-        })
+        let result = self
+            .rpc
+            .call("tenzro_getHardwareProfile", json!([]))
+            .await?;
+        serde_json::from_value(result)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse hardware profile: {}", e)))
     }
 
     /// Set this node's active roles. One stake backs every role.
@@ -367,7 +373,11 @@ impl ProviderClient {
         let roles = result
             .get("roles")
             .and_then(|v| v.as_array())
-            .map(|arr| arr.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(String::from))
+                    .collect()
+            })
             .unwrap_or_default();
         Ok(roles)
     }
@@ -464,7 +474,10 @@ impl ProviderClient {
     /// # }
     /// ```
     pub async fn list_model_endpoints(&self) -> SdkResult<Vec<ModelEndpoint>> {
-        let result = self.rpc.call("tenzro_listModelEndpoints", json!([])).await?;
+        let result = self
+            .rpc
+            .call("tenzro_listModelEndpoints", json!([]))
+            .await?;
         serde_json::from_value(result)
             .map_err(|e| SdkError::RpcError(format!("Failed to parse model endpoints: {}", e)))
     }
@@ -488,13 +501,18 @@ impl ProviderClient {
     /// ```
     pub async fn get_model_load(&self, model_id: &str) -> SdkResult<Option<ModelLoad>> {
         let endpoints: Vec<ModelEndpoint> = self.list_model_endpoints().await?;
-        Ok(endpoints.into_iter()
+        Ok(endpoints
+            .into_iter()
             .find(|ep| ep.model_id == model_id || ep.model_name == model_id)
             .and_then(|ep| ep.load))
     }
 
     /// Joins as a micro node (light participant)
-    pub async fn join_as_micro_node(&self, display_name: Option<&str>, participant_type: Option<&str>) -> SdkResult<serde_json::Value> {
+    pub async fn join_as_micro_node(
+        &self,
+        display_name: Option<&str>,
+        participant_type: Option<&str>,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_joinAsMicroNode",
@@ -504,7 +522,10 @@ impl ProviderClient {
     }
 
     /// Sets the provider availability schedule
-    pub async fn set_provider_schedule(&self, schedule: serde_json::Value) -> SdkResult<serde_json::Value> {
+    pub async fn set_provider_schedule(
+        &self,
+        schedule: serde_json::Value,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call("tenzro_setProviderSchedule", serde_json::json!(schedule))
             .await
@@ -518,7 +539,10 @@ impl ProviderClient {
     }
 
     /// Sets provider pricing configuration
-    pub async fn set_provider_pricing(&self, pricing: serde_json::Value) -> SdkResult<serde_json::Value> {
+    pub async fn set_provider_pricing(
+        &self,
+        pricing: serde_json::Value,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call("tenzro_setProviderPricing", serde_json::json!(pricing))
             .await
@@ -542,7 +566,14 @@ impl ProviderClient {
     }
 
     /// Registers a remote model endpoint
-    pub async fn register_model_endpoint(&self, model_id: &str, api_endpoint: &str, mcp_endpoint: Option<&str>, model_name: Option<&str>, provider_name: Option<&str>) -> SdkResult<serde_json::Value> {
+    pub async fn register_model_endpoint(
+        &self,
+        model_id: &str,
+        api_endpoint: &str,
+        mcp_endpoint: Option<&str>,
+        model_name: Option<&str>,
+        provider_name: Option<&str>,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_registerModelEndpoint",
@@ -552,7 +583,10 @@ impl ProviderClient {
     }
 
     /// Unregisters a model endpoint
-    pub async fn unregister_model_endpoint(&self, instance_id: &str) -> SdkResult<serde_json::Value> {
+    pub async fn unregister_model_endpoint(
+        &self,
+        instance_id: &str,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_unregisterModelEndpoint",
@@ -562,7 +596,11 @@ impl ProviderClient {
     }
 
     /// Adds a resource to the node
-    pub async fn add_resource(&self, resource_id: &str, resource_type: Option<&str>) -> SdkResult<serde_json::Value> {
+    pub async fn add_resource(
+        &self,
+        resource_id: &str,
+        resource_type: Option<&str>,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_addResource",
@@ -572,19 +610,18 @@ impl ProviderClient {
     }
 
     /// Sends a signed transaction
-    pub async fn send_signed_transaction(&self, from: &str, to: &str, amount: &str, asset: Option<&str>) -> SdkResult<String> {
+    pub async fn send_signed_transaction(
+        &self,
+        from: &str,
+        to: &str,
+        amount: &str,
+        asset: Option<&str>,
+    ) -> SdkResult<String> {
         self.rpc
             .call(
                 "tenzro_sendTransaction",
                 serde_json::json!([{"from": from, "to": to, "amount": amount, "asset": asset}]),
             )
-            .await
-    }
-
-    /// Submits a block to the node
-    pub async fn submit_block(&self, block: serde_json::Value) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call("tenzro_submitBlock", serde_json::json!(block))
             .await
     }
 
@@ -605,9 +642,7 @@ impl ProviderClient {
     /// # }
     /// ```
     pub async fn get_node_status(&self) -> SdkResult<serde_json::Value> {
-        self.rpc
-            .call("tenzro_getNodeStatus", json!([]))
-            .await
+        self.rpc.call("tenzro_getNodeStatus", json!([])).await
     }
 
     /// Gets provider statistics for a specific address
@@ -624,6 +659,60 @@ impl ProviderClient {
             .await?;
         serde_json::from_value(result)
             .map_err(|e| SdkError::RpcError(format!("Failed to parse provider stats: {}", e)))
+    }
+
+    /// Read the compute-bond floor and withdrawal cooldown this node enforces.
+    ///
+    /// Call this before [`register`](Self::register) — a registration whose
+    /// backing bond is below the floor is refused at admission.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # use tenzro_sdk::{TenzroClient, config::SdkConfig};
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let config = SdkConfig::testnet();
+    /// # let client = TenzroClient::connect(config).await?;
+    /// let params = client.provider().compute_bond_params().await?;
+    /// println!("Minimum bond: {} wei", params.min_bond_wei);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn compute_bond_params(&self) -> SdkResult<ComputeBondParams> {
+        let result = self.rpc.call("tenzro_computeBondParams", json!([])).await?;
+        serde_json::from_value(result)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse compute bond params: {}", e)))
+    }
+
+    /// Fetch the compute bond posted against `provider_did`, or `None` when
+    /// that provider has never posted one.
+    ///
+    /// # Arguments
+    ///
+    /// * `provider_did` - Provider DID (e.g. `did:tenzro:machine:...`)
+    pub async fn get_compute_bond(&self, provider_did: &str) -> SdkResult<Option<ComputeBond>> {
+        let result: serde_json::Value = self
+            .rpc
+            .call(
+                "tenzro_getComputeBond",
+                json!([{ "provider_did": provider_did }]),
+            )
+            .await?;
+        if result.is_null() {
+            return Ok(None);
+        }
+        serde_json::from_value(result)
+            .map(Some)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse compute bond: {}", e)))
+    }
+
+    /// List every compute bond this node knows about.
+    pub async fn list_compute_bonds(&self) -> SdkResult<Vec<ComputeBond>> {
+        let result: serde_json::Value = self.rpc.call("tenzro_listComputeBonds", json!([])).await?;
+        let bonds = result.get("bonds").cloned().unwrap_or(json!([]));
+        serde_json::from_value(bonds)
+            .map_err(|e| SdkError::RpcError(format!("Failed to parse compute bonds: {}", e)))
     }
 
     /// Starts serving a model via the MCP server
@@ -663,9 +752,13 @@ impl ProviderClient {
     /// # }
     /// ```
     pub async fn list_providers(&self) -> SdkResult<Vec<NetworkProvider>> {
-        let result = self.rpc.call("tenzro_listProviders", serde_json::json!({})).await?;
-        serde_json::from_value(result)
-            .map_err(|e| SdkError::RpcError(format!("Failed to parse list_providers response: {}", e)))
+        let result = self
+            .rpc
+            .call("tenzro_listProviders", serde_json::json!({}))
+            .await?;
+        serde_json::from_value(result).map_err(|e| {
+            SdkError::RpcError(format!("Failed to parse list_providers response: {}", e))
+        })
     }
 }
 
@@ -752,6 +845,42 @@ pub struct ParticipateResponse {
     pub address: String,
     /// Hardware profile detected
     pub hardware_profile: serde_json::Value,
+}
+
+/// A provider's compute bond — the admission collateral `register` checks
+/// before it will accept a provider onto a rung.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComputeBond {
+    /// DID of the provider the bond is posted against
+    pub provider_did: String,
+    /// Address that posted the bond and receives the refund
+    pub provider_address: String,
+    /// Bonded amount in wei (10^-18 TNZO)
+    pub amount: String,
+    /// `Active`, `Cooldown`, `Returned`, or `Slashed`
+    pub status: String,
+    /// Unix milliseconds at which a withdrawal may be finalized; `None`
+    /// unless the bond is in `Cooldown`
+    pub cooldown_until: Option<i64>,
+    /// Height of the block that last changed this bond
+    pub last_modified_block: u64,
+    /// Number of recorded lifecycle events
+    pub history_len: usize,
+    /// Whether this bond can currently back a provider registration
+    pub is_eligible: bool,
+    /// Amount that counts toward admission in wei — zero once the bond
+    /// leaves `Active`
+    pub effective_amount: String,
+}
+
+/// The admission dials a provider needs before it posts a compute bond.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComputeBondParams {
+    /// Minimum bond in wei the node will accept for admission. The operative
+    /// requirement is the higher of this floor and the target rung's own bond
+    pub min_bond_wei: String,
+    /// Milliseconds a withdrawal sits in `Cooldown` before it can be finalized
+    pub cooldown_ms: i64,
 }
 
 /// Provider statistics information
@@ -916,8 +1045,16 @@ pub struct HardwareProfile {
     pub os: String,
     /// CPU architecture.
     pub arch: String,
-    /// Stable per-device fingerprint.
+    /// Stable per-device fingerprint over the hardware's descriptive
+    /// attributes — identifies a hardware class, not an individual unit.
     pub device_fingerprint: String,
+    /// Hex SHA-256 over the machine's per-unit hardware identifiers (SMBIOS
+    /// system UUID, baseboard serial, NVIDIA GPU UUIDs). `None` when the node
+    /// can read none of them.
+    pub hardware_root: Option<String>,
+    /// Labels of the identifier sources behind `hardware_root`, e.g.
+    /// `["dmi:product_uuid", "gpu:uuid"]`. Never carries serial values.
+    pub hardware_root_sources: Vec<String>,
 }
 
 /// Load information for a model being served

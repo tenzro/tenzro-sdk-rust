@@ -68,21 +68,16 @@
 pub mod adaptive_burn;
 pub mod agent;
 pub mod agent_payments;
-pub mod attested_clock;
-pub mod bridge_fee;
-pub mod ivms101;
-pub mod signed_agent_card;
-pub mod urwa;
-pub mod wormhole_ntt;
 pub mod ap2;
 pub mod api_key;
 pub mod app;
+pub mod attested_clock;
 pub mod auth;
 pub mod axelar;
 pub mod babylon;
 pub mod bridge;
+pub mod bridge_fee;
 pub mod caip;
-pub mod discovery;
 pub mod canton;
 pub mod capital;
 pub mod ccip;
@@ -97,18 +92,20 @@ pub mod cortex;
 pub mod crypto;
 pub mod custody;
 pub mod debridge;
+pub mod discovery;
 pub mod eip7702;
 pub mod erc7683;
 pub mod erc7802;
 pub mod erc8004;
 pub mod error;
-pub mod hyperlane;
 pub mod events;
 pub mod governance;
+pub mod hosting;
+pub mod hyperlane;
 pub mod identity;
 pub mod inference;
-pub mod hosting;
 pub mod iroh;
+pub mod ivms101;
 pub mod lifi;
 pub mod marketplace;
 pub mod media_gen;
@@ -118,6 +115,9 @@ pub mod nanopayment;
 pub mod nft;
 pub mod passkey;
 pub mod passkey_client;
+pub mod signed_agent_card;
+pub mod urwa;
+pub mod wormhole_ntt;
 
 /// Hardware-backed device keys + the biometric `KeystoreUnlocker` that makes
 /// an embedded node's FROST wallet persist across restarts (macOS/iOS Secure
@@ -140,9 +140,15 @@ pub mod passkey_client;
 pub mod device_key {
     pub use tenzro_device_key::*;
 }
+pub mod database;
+pub mod files;
+pub mod gateway;
+pub mod knowledge;
+pub mod mcp_host;
 pub mod payment;
 pub mod permit2;
 pub mod provider;
+pub mod resources;
 pub mod rpc;
 pub mod secure_mint;
 pub mod seed_agent;
@@ -161,10 +167,6 @@ pub mod tee;
 pub mod token;
 pub mod tool;
 pub mod training;
-pub mod knowledge;
-pub mod database;
-pub mod mcp_host;
-pub mod resources;
 pub mod types;
 pub mod validator;
 pub mod wallet;
@@ -186,29 +188,27 @@ pub use types::{
 
 // Re-export SVM Cross-VM constants and instruction builders
 pub use svm_cross_vm::{
-    PROGRAM_ID_DERIVATION_DOMAIN, TENZRO_CROSS_VM_PROGRAM_ID,
-    TENZRO_CROSS_VM_PROGRAM_ID_BASE58, TENZRO_CROSS_VM_PROGRAM_ID_HEX,
-    encode_bridge_from_evm, encode_bridge_to_evm, encode_register_token_pointer,
-    encode_transfer_cross_vm,
+    PROGRAM_ID_DERIVATION_DOMAIN, TENZRO_CROSS_VM_PROGRAM_ID, TENZRO_CROSS_VM_PROGRAM_ID_BASE58,
+    TENZRO_CROSS_VM_PROGRAM_ID_HEX, encode_bridge_from_evm, encode_bridge_to_evm,
+    encode_register_token_pointer, encode_transfer_cross_vm,
 };
 
 // Re-export client modules
-pub use app::{
-    AppClient, AppRecord, AppSigningKeySpec, AppSigningKeyView, DidEnvelope,
-    EnvelopeSigner, SettleOutcome, SettlementAuthorization,
-};
+pub use adaptive_burn::AdaptiveBurnClient;
 pub use agent::AgentClient;
 pub use agent_payments::AgentPaymentClient;
-pub use auth::{
-    ApprovalDecision, ApprovalRecord, AuthClient, IntrospectionResult, OAuthDiscovery,
-    OnboardSession, PendingApprovals, RefreshedToken, RevokeResponse, TokenExchangeResult,
-};
-pub use ap2::{
-    Ap2Client, Ap2MandatePairValidation, Ap2MandateVerification, Ap2ProtocolInfo,
-};
+pub use ap2::{Ap2Client, Ap2MandatePairValidation, Ap2MandateVerification, Ap2ProtocolInfo};
 pub use api_key::{
     ApiKeyClient, ApiKeyList, ApiKeyRecord, CreateApiKeyParams, CreatedApiKey, KeyClass,
     MyApiKeyList, RevokeApiKeyResult,
+};
+pub use app::{
+    AppClient, AppRecord, AppSigningKeySpec, AppSigningKeyView, DidEnvelope, EnvelopeSigner,
+    SettleOutcome, SettlementAuthorization,
+};
+pub use auth::{
+    ApprovalDecision, ApprovalRecord, AuthClient, IntrospectionResult, OAuthDiscovery,
+    OnboardSession, PendingApprovals, RefreshedToken, RevokeResponse, TokenExchangeResult,
 };
 pub use bridge::BridgeClient;
 pub use canton::{
@@ -239,19 +239,21 @@ pub use debridge::{
     DebridgeChain, DebridgeClient, DebridgeInstructions, DebridgeSwapResult, DebridgeTokenInfo,
     DebridgeTxData,
 };
-pub use adaptive_burn::AdaptiveBurnClient;
 pub use eip7702::{
     Eip7702Client, Eip7702Designator, Eip7702ParsedDesignator, Eip7702ProtocolInfo,
     Eip7702SigningHash,
 };
-pub use erc7683::{Erc7683Client, Erc7683Output, Erc7683OrderList};
+pub use erc7683::{Erc7683Client, Erc7683OrderList, Erc7683Output};
 pub use erc7802::Erc7802Client;
-pub use erc8004::{
-    Erc8004Agent, Erc8004AgentId, Erc8004Calldata, Erc8004Client, Erc8004Metadata,
+pub use erc8004::{Erc8004Agent, Erc8004AgentId, Erc8004Calldata, Erc8004Client, Erc8004Metadata};
+pub use events::{
+    Event, EventClient, Subscription, WebhookDeletion, WebhookList, WebhookRegistration,
 };
-pub use events::{Event, EventClient, Subscription, WebhookDeletion, WebhookList, WebhookRegistration};
 pub use governance::{
     DelegationResult, GovernanceClient, GovernanceProposal, VoteReceipt, VotingPower,
+};
+pub use hosting::{
+    DeployFunctionBuilder, DeployMachineBuilder, HostingClient, PublishSiteBuilder, SiteRoute,
 };
 pub use identity::{IdentityClient, IdentityInfo, IdentityType, UsernameResolution};
 pub use inference::{
@@ -259,9 +261,6 @@ pub use inference::{
     InferenceUsage, IntentParams, ModelHashList, ModelUsageStats, OrchestrateRequest,
     OrchestrationOutcome, OrchestrationStep, ProviderUsageStats, RouteDecision, RouteOutcome,
     UsageRecord,
-};
-pub use hosting::{
-    DeployFunctionBuilder, DeployMachineBuilder, HostingClient, PublishSiteBuilder, SiteRoute,
 };
 pub use iroh::{
     IrohAlpnEntry, IrohAlpnList, IrohClient, IrohEndpointId, IrohInfo, IrohPublishResult,
@@ -286,13 +285,13 @@ pub use payment::{
     GatewayInfo, PaymentChallenge, PaymentClient, PaymentReceipt, PaymentSession,
     X402SchemeDescriptor, X402SchemeRegistry,
 };
-pub use seed_agent::SeedAgentClient;
 pub use provider::{
-    ChatMessage, ChatOptions, ChatResponse, DownloadProgress, GpuDevice, GpuVendor,
-    HardwareProfile, ModelEndpoint, ModelLoad, ParticipateResponse, ProviderClient, ProviderStats,
-    ServeOptions, Visibility,
+    ChatMessage, ChatOptions, ChatResponse, ComputeBond, ComputeBondParams, DownloadProgress,
+    GpuDevice, GpuVendor, HardwareProfile, ModelEndpoint, ModelLoad, ParticipateResponse,
+    ProviderClient, ProviderStats, ServeOptions, Visibility,
 };
-pub use settlement::{SettlementClient, SettlementRequest, SettleResponse};
+pub use seed_agent::SeedAgentClient;
+pub use settlement::{SettleResponse, SettlementClient, SettlementRequest};
 pub use signer::{
     Erc7579ModuleType, GuardianSignature, KeyBlob, KeyId, KeyStorage, PackedUserOperation,
     RecoveryError, RecoveryGuardian, RecoveryProposal, SignContext, Signature, Signer, SignerError,
@@ -300,9 +299,7 @@ pub use signer::{
     ValidatorError,
 };
 pub use skill::SkillClient;
-pub use sla::{
-    SlaClient, SlaOutstandingProbe, SlaOutstandingProbes, SlaParams, SlaProbeIssued,
-};
+pub use sla::{SlaClient, SlaOutstandingProbe, SlaOutstandingProbes, SlaParams, SlaProbeIssued};
 pub use snapshot::{
     SnapshotChunk, SnapshotChunkApplied, SnapshotClient, SnapshotList, SnapshotManifest,
     SnapshotOfferAccepted, SnapshotSummary,
@@ -317,8 +314,8 @@ pub use tee::{
 };
 pub use token::{
     PendingWithdrawal, TokenBalance, TokenClient, TokenInfo, TokenList, TokenListEntry,
-    TransferResult, TreasuryApproval, TreasuryConfig, TreasuryExecution, WrapResult,
-    WTNZO_EVM_ADDRESS,
+    TransferResult, TreasuryApproval, TreasuryConfig, TreasuryExecution, WTNZO_EVM_ADDRESS,
+    WrapResult,
 };
 pub use tool::ToolClient;
 pub use training::{

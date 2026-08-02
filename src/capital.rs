@@ -58,7 +58,10 @@ impl CapitalClient {
     /// (objective + constraints + compliance + authorization + settlement_req).
     pub async fn open(&self, intent: Value) -> SdkResult<Value> {
         self.rpc
-            .call("tenzro_capitalIntentOpen", serde_json::json!({ "intent": intent }))
+            .call(
+                "tenzro_capitalIntentOpen",
+                serde_json::json!({ "intent": intent }),
+            )
             .await
     }
 

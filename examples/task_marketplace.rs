@@ -25,16 +25,11 @@
 //! the live RPC handler silently ignores. We pass empty strings to make
 //! that explicit.
 
-use tenzro_sdk::{
-    config::SdkConfig,
-    task::QuoteOpts,
-    types::Address,
-    TenzroClient,
-};
-use tokio::time::{sleep, Duration};
+use tenzro_sdk::{TenzroClient, config::SdkConfig, task::QuoteOpts, types::Address};
+use tokio::time::{Duration, sleep};
 
-const POST_PRICE_WEI: u128 = 1_000_000_000_000_000_000;   // 1 TNZO
-const QUOTE_PRICE_WEI: u128 = 900_000_000_000_000_000;    // 0.9 TNZO
+const POST_PRICE_WEI: u128 = 1_000_000_000_000_000_000; // 1 TNZO
+const QUOTE_PRICE_WEI: u128 = 900_000_000_000_000_000; // 0.9 TNZO
 const FAUCET_POLL_SECS: u64 = 180;
 
 #[tokio::main]
@@ -55,10 +50,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let poster_resp = provider_api.participate("").await?;
     let provider_resp = provider_api.participate("").await?;
 
-    let poster_addr = Address::from_hex(&poster_resp.address)
-        .ok_or("poster address parse failed")?;
-    let provider_addr = Address::from_hex(&provider_resp.address)
-        .ok_or("provider address parse failed")?;
+    let poster_addr =
+        Address::from_hex(&poster_resp.address).ok_or("poster address parse failed")?;
+    let provider_addr =
+        Address::from_hex(&provider_resp.address).ok_or("provider address parse failed")?;
 
     println!("   poster   {}", poster_resp.address);
     println!("   provider {}\n", provider_resp.address);
@@ -164,12 +159,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("8. Post-settlement balances:");
     let poster_after = client.get_balance(poster_addr.clone()).await?;
     let provider_after = client.get_balance(provider_addr.clone()).await?;
-    println!("   poster    {} wei  (Δ {} wei)", poster_after, poster_before as i128 - poster_after as i128);
-    println!("   provider  {} wei  (Δ +{} wei)", provider_after, provider_after - provider_before);
+    println!(
+        "   poster    {} wei  (Δ {} wei)",
+        poster_after,
+        poster_before as i128 - poster_after as i128
+    );
+    println!(
+        "   provider  {} wei  (Δ +{} wei)",
+        provider_after,
+        provider_after - provider_before
+    );
 
     // Multi-VM view: same native balance is visible from EVM/SVM/DAML
     println!("\n9. Provider balance via cross-VM views (pointer model):");
-    let mv = token.get_token_balance(&provider_resp.address, None).await?;
+    let mv = token
+        .get_token_balance(&provider_resp.address, None)
+        .await?;
     println!("   {:#?}", mv);
 
     println!("\n=== Settlement cycle complete ===");

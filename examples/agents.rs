@@ -50,7 +50,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // send_message_signed below.
     println!("Sending message to agent (unsigned, dev mode)...");
     let response = agent
-        .send_message(&agent_id, &agent_id, "Analyze user metrics for the last 30 days")
+        .send_message(
+            &agent_id,
+            &agent_id,
+            "Analyze user metrics for the last 30 days",
+        )
         .await?;
     println!("Message accepted!");
     println!("  Message ID: {}", response.message_id);

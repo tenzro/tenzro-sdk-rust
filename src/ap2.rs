@@ -319,7 +319,10 @@ impl Ap2Client {
     /// # Arguments
     ///
     /// * `vdc` - The full JSON-LD VC envelope with proof
-    pub async fn verify_mandate(&self, vdc: serde_json::Value) -> SdkResult<Ap2MandateVerification> {
+    pub async fn verify_mandate(
+        &self,
+        vdc: serde_json::Value,
+    ) -> SdkResult<Ap2MandateVerification> {
         self.rpc
             .call(
                 "tenzro_ap2VerifyMandate",

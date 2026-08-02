@@ -385,10 +385,7 @@ impl Erc8004Client {
     }
 
     /// ABI-encode `ValidationRegistry.getValidation(bytes32 requestHash)`.
-    pub async fn encode_get_validation(
-        &self,
-        request_hash: &str,
-    ) -> SdkResult<Erc8004Calldata> {
+    pub async fn encode_get_validation(&self, request_hash: &str) -> SdkResult<Erc8004Calldata> {
         self.rpc
             .call(
                 "tenzro_erc8004EncodeGetValidation",

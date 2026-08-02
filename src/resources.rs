@@ -49,21 +49,16 @@ impl ResourcesClient {
 
     /// List resources across one or more registries.
     pub async fn list(&self, filter: ResourceFilter) -> SdkResult<Vec<ResourceDescriptor>> {
-        let v = serde_json::to_value(&filter).map_err(|_| {
-            crate::error::SdkError::SerializationError
-        })?;
+        let v = serde_json::to_value(&filter)
+            .map_err(|_| crate::error::SdkError::SerializationError)?;
         self.rpc.call("tenzro_listResources", v).await
     }
 
     /// Invoke a resource by id. The class is auto-detected unless
     /// the caller passes `class` explicitly.
-    pub async fn use_resource(
-        &self,
-        params: UseResourceParams,
-    ) -> SdkResult<serde_json::Value> {
-        let v = serde_json::to_value(&params).map_err(|_| {
-            crate::error::SdkError::SerializationError
-        })?;
+    pub async fn use_resource(&self, params: UseResourceParams) -> SdkResult<serde_json::Value> {
+        let v = serde_json::to_value(&params)
+            .map_err(|_| crate::error::SdkError::SerializationError)?;
         self.rpc.call("tenzro_useResource", v).await
     }
 
@@ -73,9 +68,8 @@ impl ResourcesClient {
         &self,
         params: SpawnChildAgentParams,
     ) -> SdkResult<SpawnChildAgentResponse> {
-        let v = serde_json::to_value(&params).map_err(|_| {
-            crate::error::SdkError::SerializationError
-        })?;
+        let v = serde_json::to_value(&params)
+            .map_err(|_| crate::error::SdkError::SerializationError)?;
         self.rpc.call("tenzro_spawnChildAgent", v).await
     }
 }

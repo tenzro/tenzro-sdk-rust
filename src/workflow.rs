@@ -46,7 +46,10 @@ impl WorkflowClient {
     /// Open a multi-agent saga workflow.
     pub async fn open(&self, workflow: Value) -> SdkResult<Value> {
         self.rpc
-            .call("tenzro_workflowOpen", serde_json::json!({ "workflow": workflow }))
+            .call(
+                "tenzro_workflowOpen",
+                serde_json::json!({ "workflow": workflow }),
+            )
             .await
     }
 

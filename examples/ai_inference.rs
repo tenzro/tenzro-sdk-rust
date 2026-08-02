@@ -35,17 +35,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Estimate cost for inference
     let model_id = "gemma4-9b";
     let input_tokens = 100u32;
-    println!("Estimating cost for {} with {} input tokens...", model_id, input_tokens);
+    println!(
+        "Estimating cost for {} with {} input tokens...",
+        model_id, input_tokens
+    );
     let estimated_cost = inference.estimate_cost(model_id, input_tokens).await?;
     println!("Estimated cost: {} TNZO (smallest unit)\n", estimated_cost);
 
     // Submit an inference request
     println!("Submitting inference request...");
-    let response = inference.request(
-        model_id,
-        "What is the capital of France?",
-        Some(100),
-    ).await?;
+    let response = inference
+        .request(model_id, "What is the capital of France?", Some(100))
+        .await?;
 
     println!("Inference completed!");
     println!("Request ID: {}", response.request_id);

@@ -33,21 +33,48 @@ impl PasskeyClient {
     /// installs the `WebAuthnValidator` as the primary signer with the
     /// supplied P-256 public key + ML-DSA-65 verifying key, and persists
     /// the smart account + identity binding.
-    pub async fn enroll(
+    pub async fn enroll(&self, params: EnrollPasskeyParams) -> SdkResult<EnrollPasskeyResponse> {
+        self.rpc
+            .call("tenzro_enrollPasskey", serde_json::to_value(params)?)
+            .await
+    }
+
+    // ── Device linking ──────────────────────────────────────────────
+    //
+    // Adding a device is a *custody change*: afterwards, a new key can spend
+    // from the wallet. So it takes two ceremonies — proof of control from a
+    // device already on the account, then registration of the new one.
+    //
+    // The account address alone is not proof. It is returned by `enroll`,
+    // listed by `list_smart_accounts`, and visible on-chain, so treating it
+    // as a credential would let anyone who knows it enroll themselves.
+
+    /// Ask the node for the challenge an already-enrolled passkey must sign
+    /// to authorize one custody change.
+    ///
+    /// Single-use and time-bounded, bound to this account and this operation.
+    /// Issuing is unauthenticated by design: a challenge is worthless without
+    /// an enrolled credential to sign it, and gating issuance would only stop
+    /// a legitimate owner from starting.
+    pub async fn create_custody_challenge(
         &self,
-        params: EnrollPasskeyParams,
-    ) -> SdkResult<EnrollPasskeyResponse> {
-        self.rpc.call("tenzro_enrollPasskey", serde_json::to_value(params)?).await
+        params: CustodyChallengeParams,
+    ) -> SdkResult<CustodyChallengeResponse> {
+        self.rpc
+            .call(
+                "tenzro_createCustodyChallenge",
+                serde_json::to_value(params)?,
+            )
+            .await
     }
 
     /// Verify a WebAuthn assertion against the registered passkey on a
     /// smart account. Returns `verified: true` iff the P-256 leg validates
     /// and the embedded challenge matches the supplied user-op hash.
-    pub async fn sign(
-        &self,
-        params: SignWithPasskeyParams,
-    ) -> SdkResult<SignWithPasskeyResponse> {
-        self.rpc.call("tenzro_signWithPasskey", serde_json::to_value(params)?).await
+    pub async fn sign(&self, params: SignWithPasskeyParams) -> SdkResult<SignWithPasskeyResponse> {
+        self.rpc
+            .call("tenzro_signWithPasskey", serde_json::to_value(params)?)
+            .await
     }
 
     /// Set the account's second-factor policy. `"two_credentials"` requires
@@ -58,14 +85,13 @@ impl PasskeyClient {
         &self,
         params: SetPasskeyPolicyParams,
     ) -> SdkResult<PasskeyPolicyResponse> {
-        self.rpc.call("tenzro_setPasskeyPolicy", serde_json::to_value(params)?).await
+        self.rpc
+            .call("tenzro_setPasskeyPolicy", serde_json::to_value(params)?)
+            .await
     }
 
     /// Fetch the account's second-factor policy + enrolled credential count.
-    pub async fn get_policy(
-        &self,
-        account_address: &str,
-    ) -> SdkResult<PasskeyPolicyResponse> {
+    pub async fn get_policy(&self, account_address: &str) -> SdkResult<PasskeyPolicyResponse> {
         self.rpc
             .call(
                 "tenzro_getPasskeyPolicy",
@@ -77,11 +103,10 @@ impl PasskeyClient {
     /// Add (or update) a social-recovery guardian on a smart account.
     /// `threshold` is optional — when omitted the previous threshold is
     /// preserved.
-    pub async fn add_guardian(
-        &self,
-        params: AddGuardianParams,
-    ) -> SdkResult<AddGuardianResponse> {
-        self.rpc.call("tenzro_addGuardian", serde_json::to_value(params)?).await
+    pub async fn add_guardian(&self, params: AddGuardianParams) -> SdkResult<AddGuardianResponse> {
+        self.rpc
+            .call("tenzro_addGuardian", serde_json::to_value(params)?)
+            .await
     }
 
     /// Start a social-recovery ceremony. Returns a `recovery_id` and the
@@ -91,7 +116,9 @@ impl PasskeyClient {
         &self,
         params: InitiateRecoveryParams,
     ) -> SdkResult<InitiateRecoveryResponse> {
-        self.rpc.call("tenzro_initiateRecovery", serde_json::to_value(params)?).await
+        self.rpc
+            .call("tenzro_initiateRecovery", serde_json::to_value(params)?)
+            .await
     }
 
     /// Submit one guardian's composite signature against an in-flight recovery.
@@ -100,7 +127,10 @@ impl PasskeyClient {
         params: SubmitRecoverySignatureParams,
     ) -> SdkResult<SubmitRecoverySignatureResponse> {
         self.rpc
-            .call("tenzro_submitRecoverySignature", serde_json::to_value(params)?)
+            .call(
+                "tenzro_submitRecoverySignature",
+                serde_json::to_value(params)?,
+            )
             .await
     }
 
@@ -110,7 +140,9 @@ impl PasskeyClient {
         &self,
         params: FinalizeRecoveryParams,
     ) -> SdkResult<FinalizeRecoveryResponse> {
-        self.rpc.call("tenzro_finalizeRecovery", serde_json::to_value(params)?).await
+        self.rpc
+            .call("tenzro_finalizeRecovery", serde_json::to_value(params)?)
+            .await
     }
 
     /// Grant a session key to a smart account with scoped permissions.
@@ -118,7 +150,9 @@ impl PasskeyClient {
         &self,
         params: GrantSessionKeyParams,
     ) -> SdkResult<GrantSessionKeyResponse> {
-        self.rpc.call("tenzro_grantSessionKey", serde_json::to_value(params)?).await
+        self.rpc
+            .call("tenzro_grantSessionKey", serde_json::to_value(params)?)
+            .await
     }
 
     /// Revoke the session-key config from a smart account.
@@ -126,7 +160,9 @@ impl PasskeyClient {
         &self,
         params: RevokeSessionKeyParams,
     ) -> SdkResult<RevokeSessionKeyResponse> {
-        self.rpc.call("tenzro_revokeSessionKey", serde_json::to_value(params)?).await
+        self.rpc
+            .call("tenzro_revokeSessionKey", serde_json::to_value(params)?)
+            .await
     }
 
     /// Install or update the per-account `SpendingLimitValidator` config.
@@ -134,7 +170,9 @@ impl PasskeyClient {
         &self,
         params: SetSpendingLimitParams,
     ) -> SdkResult<SetSpendingLimitResponse> {
-        self.rpc.call("tenzro_setSpendingLimit", serde_json::to_value(params)?).await
+        self.rpc
+            .call("tenzro_setSpendingLimit", serde_json::to_value(params)?)
+            .await
     }
 
     /// Add a hardware-signer validator (Ledger / Trezor / GridPlus /
@@ -143,14 +181,13 @@ impl PasskeyClient {
         &self,
         params: AddHardwareSignerParams,
     ) -> SdkResult<AddHardwareSignerResponse> {
-        self.rpc.call("tenzro_addHardwareSigner", serde_json::to_value(params)?).await
+        self.rpc
+            .call("tenzro_addHardwareSigner", serde_json::to_value(params)?)
+            .await
     }
 
     /// Fetch a smart account's current config + installed validators.
-    pub async fn get_smart_account(
-        &self,
-        account_address: &str,
-    ) -> SdkResult<SmartAccountSummary> {
+    pub async fn get_smart_account(&self, account_address: &str) -> SdkResult<SmartAccountSummary> {
         self.rpc
             .call(
                 "tenzro_getSmartAccount",
@@ -161,7 +198,9 @@ impl PasskeyClient {
 
     /// List every smart account known to the node.
     pub async fn list_smart_accounts(&self) -> SdkResult<ListSmartAccountsResponse> {
-        self.rpc.call("tenzro_listSmartAccounts", serde_json::json!({})).await
+        self.rpc
+            .call("tenzro_listSmartAccounts", serde_json::json!({}))
+            .await
     }
 
     /// List in-flight social-recovery ceremonies for an account.
@@ -215,18 +254,14 @@ impl PasskeyClient {
     // ---- Passkey credential management --------------------------------
 
     /// Add an additional passkey credential to an existing smart account.
-    pub async fn add_passkey(
-        &self,
-        params: AddPasskeyParams,
-    ) -> SdkResult<AddPasskeyResponse> {
-        self.rpc.call("tenzro_addPasskey", serde_json::to_value(params)?).await
+    pub async fn add_passkey(&self, params: AddPasskeyParams) -> SdkResult<AddPasskeyResponse> {
+        self.rpc
+            .call("tenzro_addPasskey", serde_json::to_value(params)?)
+            .await
     }
 
     /// List the credential ids enrolled on an account.
-    pub async fn list_passkeys(
-        &self,
-        account_address: &str,
-    ) -> SdkResult<ListPasskeysResponse> {
+    pub async fn list_passkeys(&self, account_address: &str) -> SdkResult<ListPasskeysResponse> {
         self.rpc
             .call(
                 "tenzro_listPasskeys",
@@ -240,7 +275,9 @@ impl PasskeyClient {
         &self,
         params: RemovePasskeyParams,
     ) -> SdkResult<RemovePasskeyResponse> {
-        self.rpc.call("tenzro_removePasskey", serde_json::to_value(params)?).await
+        self.rpc
+            .call("tenzro_removePasskey", serde_json::to_value(params)?)
+            .await
     }
 
     // ---- Threshold-key DKG (bridge signer establishment) --------------
@@ -249,18 +286,14 @@ impl PasskeyClient {
     /// participant's operator calls this with identical parameters (the node
     /// sorts `participant_dids` canonically) so the derived `instance_id` is
     /// byte-identical across parties. Admin-token-gated.
-    pub async fn mpc_keygen(
-        &self,
-        params: MpcKeygenParams,
-    ) -> SdkResult<MpcKeygenSession> {
-        self.rpc.call("tenzro_mpcKeygen", serde_json::to_value(params)?).await
+    pub async fn mpc_keygen(&self, params: MpcKeygenParams) -> SdkResult<MpcKeygenSession> {
+        self.rpc
+            .call("tenzro_mpcKeygen", serde_json::to_value(params)?)
+            .await
     }
 
     /// Fetch one DKG session by `instance_id`.
-    pub async fn mpc_keygen_status(
-        &self,
-        instance_id: &str,
-    ) -> SdkResult<MpcKeygenSession> {
+    pub async fn mpc_keygen_status(&self, instance_id: &str) -> SdkResult<MpcKeygenSession> {
         self.rpc
             .call(
                 "tenzro_mpcKeygenStatus",
@@ -271,7 +304,9 @@ impl PasskeyClient {
 
     /// List every DKG session known to the node (ordered by start time).
     pub async fn list_mpc_keygen_sessions(&self) -> SdkResult<ListMpcKeygenSessionsResponse> {
-        self.rpc.call("tenzro_mpcKeygenStatus", serde_json::json!({})).await
+        self.rpc
+            .call("tenzro_mpcKeygenStatus", serde_json::json!({}))
+            .await
     }
 
     // ---- Identity / credential lifecycle ------------------------------
@@ -290,11 +325,10 @@ impl PasskeyClient {
 
     /// Revoke a single JWT by its `jti`, cascading to the act-chain
     /// transitive closure. Admin-token-gated.
-    pub async fn revoke_jwt(
-        &self,
-        params: RevokeJwtParams,
-    ) -> SdkResult<RevokeJwtResponse> {
-        self.rpc.call("tenzro_revokeJwt", serde_json::to_value(params)?).await
+    pub async fn revoke_jwt(&self, params: RevokeJwtParams) -> SdkResult<RevokeJwtResponse> {
+        self.rpc
+            .call("tenzro_revokeJwt", serde_json::to_value(params)?)
+            .await
     }
 
     /// Register a trusted credential/claim issuer for the given topics.
@@ -615,6 +649,12 @@ pub struct AddPasskeyParams {
     pub new_credential_id_hex: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// Proof the caller already controls this account: an assertion from a
+    /// credential already enrolled on it, over a node-issued custody
+    /// challenge. **Required** — the account address is a public identifier,
+    /// so without this anyone who knew it could enroll themselves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub authorization: Option<CustodyAuthorization>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -636,6 +676,11 @@ pub struct ListPasskeysResponse {
 pub struct RemovePasskeyParams {
     pub account_address: String,
     pub credential_id_hex: String,
+    /// Proof the caller already controls this account. **Required** — see
+    /// [`AddPasskeyParams::authorization`]. Revoking a credential is how an
+    /// attacker would lock the owner out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub authorization: Option<CustodyAuthorization>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -745,4 +790,77 @@ pub struct AddTrustedIssuerResponse {
     pub name: String,
     pub topics: Vec<u64>,
     pub status: String,
+}
+
+// ---- Custody authorization -------------------------------------------------
+//
+// Changing who can sign for a wallet takes two ceremonies: proof of control
+// from a device already on the account, then the change itself. The account
+// address alone is not proof — it is returned by `enroll`, listed by
+// `list_smart_accounts`, and visible on-chain.
+
+/// Which custody change a challenge authorizes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CustodyOperation {
+    /// Enroll an additional passkey.
+    AddPasskey,
+    /// Revoke an enrolled passkey.
+    RemovePasskey,
+    /// Change the second-factor policy.
+    SetPasskeyPolicy,
+    /// Install a scoped session key.
+    GrantSessionKey,
+    /// Revoke a session key.
+    RevokeSessionKey,
+    /// Change a spending ceiling.
+    SetSpendingLimit,
+    /// Install an additional hardware signer.
+    AddHardwareSigner,
+    /// Register a recovery guardian.
+    AddGuardian,
+}
+
+/// Request a custody challenge.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustodyChallengeParams {
+    /// The smart account being changed.
+    pub account_address: String,
+    /// Which change the challenge should authorize.
+    pub operation: CustodyOperation,
+    /// The operation's subject, hex-encoded — the credential being revoked,
+    /// the session key being withdrawn.
+    ///
+    /// Omitted for `AddPasskey`: the device being added does not exist yet at
+    /// challenge time, so that challenge authorizes "add one device to this
+    /// account, once, now" rather than naming a specific credential.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_hex: Option<String>,
+}
+
+/// The challenge to sign.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustodyChallengeResponse {
+    /// Present this back with the signed assertion.
+    pub challenge_id: String,
+    /// The 32-byte digest the passkey must sign, `0x`-prefixed.
+    pub challenge_hex: String,
+    /// The account it was issued for.
+    pub account_address: String,
+    /// How long it stays valid.
+    pub expires_in_secs: u64,
+}
+
+/// Proof of control accompanying a custody change.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustodyAuthorization {
+    /// From [`CustodyChallengeResponse::challenge_id`].
+    pub challenge_id: String,
+    /// A credential **already enrolled** on this account.
+    pub credential_id_hex: String,
+    /// That credential's assertion over the challenge digest.
+    pub assertion: serde_json::Value,
+    /// The post-quantum leg, where the device carries one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ml_dsa_signature_hex: Option<String>,
 }

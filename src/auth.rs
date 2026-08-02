@@ -92,9 +92,7 @@ impl AuthClient {
         if let Some(jkt) = dpop_jkt {
             params["dpop_jkt"] = serde_json::Value::String(jkt.to_string());
         }
-        self.rpc
-            .call("tenzro_onboardDelegatedAgent", params)
-            .await
+        self.rpc.call("tenzro_onboardDelegatedAgent", params).await
     }
 
     /// Onboard a **fully autonomous agent**. Unlike a delegated agent, this
@@ -112,9 +110,7 @@ impl AuthClient {
         if let Some(jkt) = dpop_jkt {
             params["dpop_jkt"] = serde_json::Value::String(jkt.to_string());
         }
-        self.rpc
-            .call("tenzro_onboardAutonomousAgent", params)
-            .await
+        self.rpc.call("tenzro_onboardAutonomousAgent", params).await
     }
 
     /// Exchange a long-lived refresh token for a fresh access token. Mirrors
@@ -164,9 +160,21 @@ impl AuthClient {
 
     /// Revoke a single JWT by its `jti` claim. The token is added to the
     /// engine's revocation set and any subsequent validation fails.
-    pub async fn revoke_jwt(&self, jti: &str, reason: Option<&str>) -> SdkResult<RevokeResponse> {
+    ///
+    /// `did_envelope` is the hex envelope proving control of the token's
+    /// bearer DID **or** of the controller DID that authorized it, bound to
+    /// method `tenzro_revokeJwt` with the `jti` bytes as the params hash. A
+    /// `jti` travels in every audit row, so it is an identifier, not a
+    /// credential.
+    pub async fn revoke_jwt(
+        &self,
+        jti: &str,
+        did_envelope: &str,
+        reason: Option<&str>,
+    ) -> SdkResult<RevokeResponse> {
         let params = serde_json::json!({
             "jti": jti,
+            "did_envelope": did_envelope,
             "reason": reason.unwrap_or("revoked via SDK"),
         });
         self.rpc.call("tenzro_revokeJwt", params).await
@@ -174,10 +182,21 @@ impl AuthClient {
 
     /// Revoke an entire identity by DID. Every JWT minted under this DID
     /// (and every descendant DID in the act-chain) is invalidated
-    /// transitively.
-    pub async fn revoke_did(&self, did: &str, reason: Option<&str>) -> SdkResult<RevokeResponse> {
+    /// transitively, and the TDIP revocation is gossiped to peer registries.
+    ///
+    /// Requires **both** the operator admin token on the transport and a
+    /// `did_envelope` from the DID itself or, for a machine, its controller —
+    /// bound to method `tenzro_revokeDid` with the DID string as the params
+    /// hash.
+    pub async fn revoke_did(
+        &self,
+        did: &str,
+        did_envelope: &str,
+        reason: Option<&str>,
+    ) -> SdkResult<RevokeResponse> {
         let params = serde_json::json!({
             "did": did,
+            "did_envelope": did_envelope,
             "reason": reason.unwrap_or("revoked via SDK"),
         });
         self.rpc.call("tenzro_revokeDid", params).await
@@ -198,10 +217,7 @@ impl AuthClient {
 
     /// List approvals in `Pending` status for the given approver DID.
     /// Returns the records the approver should review and decide on.
-    pub async fn list_pending_approvals(
-        &self,
-        approver_did: &str,
-    ) -> SdkResult<PendingApprovals> {
+    pub async fn list_pending_approvals(&self, approver_did: &str) -> SdkResult<PendingApprovals> {
         let params = serde_json::json!({ "approver_did": approver_did });
         self.rpc.call("tenzro_listPendingApprovals", params).await
     }

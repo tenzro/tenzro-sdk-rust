@@ -341,7 +341,12 @@ impl AgentClient {
     }
 
     /// Discovers available models with optional filters
-    pub async fn discover_models(&self, modality: Option<&str>, serving_only: Option<bool>, query: Option<&str>) -> SdkResult<serde_json::Value> {
+    pub async fn discover_models(
+        &self,
+        modality: Option<&str>,
+        serving_only: Option<bool>,
+        query: Option<&str>,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_discoverModels",
@@ -361,7 +366,13 @@ impl AgentClient {
     }
 
     /// Spawns an agent with a specific skill attached
-    pub async fn spawn_agent_with_skill(&self, parent_id: &str, name: &str, skill_id: &str, capabilities: Option<Vec<String>>) -> SdkResult<serde_json::Value> {
+    pub async fn spawn_agent_with_skill(
+        &self,
+        parent_id: &str,
+        name: &str,
+        skill_id: &str,
+        capabilities: Option<Vec<String>>,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_spawnAgentWithSkill",
@@ -371,7 +382,12 @@ impl AgentClient {
     }
 
     /// Funds an agent's wallet from a source address
-    pub async fn fund_agent(&self, agent_id: &str, from_address: &str, amount_tnzo: f64) -> SdkResult<serde_json::Value> {
+    pub async fn fund_agent(
+        &self,
+        agent_id: &str,
+        from_address: &str,
+        amount_tnzo: f64,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_fundAgent",
@@ -381,7 +397,14 @@ impl AgentClient {
     }
 
     /// Swaps tokens for an agent
-    pub async fn swap_token(&self, agent_id: &str, from_token: &str, to_token: &str, amount: &str, chain: Option<&str>) -> SdkResult<serde_json::Value> {
+    pub async fn swap_token(
+        &self,
+        agent_id: &str,
+        from_token: &str,
+        to_token: &str,
+        amount: &str,
+        chain: Option<&str>,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_swapToken",
@@ -391,7 +414,13 @@ impl AgentClient {
     }
 
     /// Runs the full agent payment pipeline for inference
-    pub async fn agent_pay_for_inference(&self, agent_id: &str, model_id: &str, prompt: &str, max_tokens: Option<u32>) -> SdkResult<serde_json::Value> {
+    pub async fn agent_pay_for_inference(
+        &self,
+        agent_id: &str,
+        model_id: &str,
+        prompt: &str,
+        max_tokens: Option<u32>,
+    ) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
                 "tenzro_agentPayForInference",

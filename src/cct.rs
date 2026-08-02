@@ -45,10 +45,7 @@ impl CctClient {
     /// (e.g. `ethereum`, `base`, `arbitrum`, `optimism`, `solana`).
     pub async fn get_pool(&self, chain: &str) -> SdkResult<CctPool> {
         self.rpc
-            .call(
-                "tenzro_cctGetPool",
-                serde_json::json!({ "chain": chain }),
-            )
+            .call("tenzro_cctGetPool", serde_json::json!({ "chain": chain }))
             .await
     }
 }

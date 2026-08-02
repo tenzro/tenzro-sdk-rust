@@ -320,8 +320,8 @@ impl CreateApiKeyParams {
     }
 
     /// Convenience constructor for a tenant key bound to a Canton
-    /// user id on one network. Auto-provisions the Canton party + user
-    /// + rights when the operator submits this on a canton-enabled
+    /// user id on one network. Auto-provisions the Canton party, user,
+    /// and rights when the operator submits this on a canton-enabled
     /// node.
     ///
     /// `canton_network` is a single network (`"devnet"` or
@@ -373,17 +373,12 @@ impl CreateApiKeyParams {
     }
 }
 
-impl Default for KeyClass {
-    fn default() -> Self {
-        Self::Subject
-    }
-}
-
 /// Key class — controls who can revoke the key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum KeyClass {
     /// Default. Subject can self-revoke via `revoke_mine`; admin can
     /// revoke via `revoke`.
+    #[default]
     Subject,
     /// Operator-only ops key. Admin can revoke; subject path does not
     /// apply.

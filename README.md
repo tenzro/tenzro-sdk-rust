@@ -140,7 +140,7 @@ peer-reported network tips (gossiped on `tenzro/status`); pair it with
 | `ccip` | Chainlink CCIP — fee quoting, send, execution tracking, token-pool and rate-limiter inspection |
 | `validator` | Validator registry — state, list, active set (read) plus key rotation |
 | `sla` | Validator-side SLA fault-detector inspection |
-| `snapshot` | State-sync snapshots — the five RPCs that drive sync between nodes |
+| `snapshot` | State-sync snapshots — the three read RPCs a syncing node calls on a serving one |
 | `adaptive_burn` | Adaptive-burn governance dial — current config, rolling supply metrics, recommended action |
 | `seed_agent` | SeedAgent treasury earmark + protocol-owned bootstrap agent registry |
 | `api_key` | `create()`, `list()`, `revoke()` on the operator plane; `list_mine()`, `revoke_mine()` on the subject plane. `list_mine()` is the entitlement self-read — every row carries the scopes, tier ceiling, `canton_networks`, `canton_user_id`, and party-delegation arrays the node enforces, so a tenant can answer "what may I do here" without asking the operator. A row with a non-empty `canton_networks` but `canton_user_id == None` has node access without ledger access: it authenticates but is bound to no Canton party, so command submission is refused — either the operator reissues with a `canton_user_id`, after which the node mints the tenant JWT server-side, or the caller presents its own JWT via `X-Canton-Auth`. Canton authorization is per network: set `canton_networks` with `with_canton_network(...)` or `with_canton_networks(...)`; a key naming none reaches no Canton ledger. Keys gate operator-brokered resources like Canton, where the operator supplies upstream credentials of its own — publishing to the marketplace registry (agents, skills, workflows, MCP servers) is permissionless, priced by the provider in TNZO or offered free, and needs no operator approval |
@@ -195,7 +195,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ).await?;
 
     // Revoke (cascades through act-chain by DID)
-    auth.revoke_did(&did, Some("lost device")).await?;
+    auth.revoke_did(&did, &did_envelope, Some("lost device")).await?;
 
     Ok(())
 }
@@ -383,6 +383,38 @@ See the [examples/](examples/) directory and [Tenzro Cookbook](https://github.co
 - Website: [tenzro.com](https://tenzro.com)
 - Engineering: [eng@tenzro.com](mailto:eng@tenzro.com)
 - GitHub: [github.com/tenzro](https://github.com/tenzro)
+
+## Owner-proof on resource mutations
+
+Several methods that previously took only an identifier now also require a
+signed DID envelope proving control of the resource. An identifier is not a
+credential: a `jti` travels in every audit row, a `webhook_id` comes back from
+every list call, and a `session_id` is a handle the node hands back.
+
+| Method | Proof required |
+| --- | --- |
+| `revoke_jwt` | envelope from the token's bearer **or** the controller that authorized it |
+| `revoke_did` | operator admin token **and** an envelope from the DID (or a machine's controller) |
+| `register_webhook` | `owner_did` plus an envelope over the URL |
+| `list_webhooks` / `delete_webhook` | envelope from the recorded `owner_did` |
+| `authorize_session` / `revoke_session` | envelope from the DID that owns the wallet |
+
+Each envelope is bound to the method name and to that call's parameters, so one
+produced for a given action cannot be replayed as another.
+
+## Removed from the JSON-RPC surface
+
+`submit_block`, `offer_snapshot`, and `apply_snapshot_chunk` are gone. They were
+peer traffic reachable over the user-facing port: `submit_block` pushed a
+caller-supplied block onto the *finalized* path, which by contract has already
+been through consensus and therefore verifies nothing, and the snapshot write
+half committed arbitrary key/value pairs to the live store on the strength of a
+manifest that attested only to itself.
+
+Blocks arrive over the peer-authenticated gossip and block-sync paths; the
+inbound half of state-sync is driven in-process by the node's bootstrap path.
+The read half — `list_snapshots`, `get_snapshot_manifest`, `get_snapshot_chunk` — is
+unchanged and is what a syncing node calls on a serving one.
 
 ## License
 
