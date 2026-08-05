@@ -803,9 +803,17 @@ fn parse_rich_chat_response(result: serde_json::Value) -> SdkResult<ChatResponse
     })
 }
 
-/// Whether a served model is announced to the network or kept local-only.
+/// Who may call a served model.
+///
+/// A property of the model, not of the node — a node whose service-key gate is
+/// on can still publish models to the network.
+///
+/// `#[non_exhaustive]` because this gained a third tier once already, and a
+/// fourth would otherwise break every downstream `match` again. Callers add a
+/// `_ =>` arm and stop being affected by tiers they do not handle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Visibility {
     /// Gossip the model so any peer can route inference to it, paying per
     /// call.
