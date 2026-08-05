@@ -45,9 +45,14 @@ impl Address {
             arr.copy_from_slice(&bytes);
             Some(Self(arr))
         } else if bytes.len() == 20 {
-            // EVM-style 20-byte address — left-pad to 32 bytes
+            // EVM-style 20-byte address — widened left-aligned (20 significant
+            // bytes then a zero tail), which is the key the node's token ledger
+            // is written under. Right-aligning here produced an address that
+            // serialized to a perfectly valid 64-hex string the node had no
+            // entry for, so balances read 0 and transfers went nowhere
+            // recoverable.
             let mut arr = [0u8; 32];
-            arr[12..].copy_from_slice(&bytes);
+            arr[..20].copy_from_slice(&bytes);
             Some(Self(arr))
         } else {
             None
