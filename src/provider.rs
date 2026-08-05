@@ -807,9 +807,23 @@ fn parse_rich_chat_response(result: serde_json::Value) -> SdkResult<ChatResponse
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Visibility {
-    /// Gossip the model so any peer can route inference to it.
+    /// Gossip the model so any peer can route inference to it, paying per
+    /// call.
+    ///
+    /// Reachable with **no service key and no prior relationship**, even on a
+    /// node whose service-key gate is on: a peer that found the offer over
+    /// gossip has no way to obtain a key, so requiring one would make the
+    /// offer a lie.
     #[default]
     Network,
+    /// Serve to callers holding an API key whose policy the operator
+    /// pre-agreed, and to nobody else.
+    ///
+    /// Deliberately *not* announced — the counterparties already know it is
+    /// there, and gossiping it would advertise capacity to callers who cannot
+    /// use it. Unlike [`Network`](Self::Network), not reachable by payment
+    /// alone.
+    Gated,
     /// Register locally without announcing; reachable only over a direct/LAN
     /// connection.
     Private,
@@ -820,6 +834,7 @@ impl Visibility {
     pub fn as_str(&self) -> &'static str {
         match self {
             Visibility::Network => "network",
+            Visibility::Gated => "gated",
             Visibility::Private => "private",
         }
     }
