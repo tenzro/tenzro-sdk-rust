@@ -82,7 +82,7 @@ impl MarketplaceClient {
     ///   (e.g. `serde_json::to_string(&model)?`).
     ///
     /// On successful invocation via `run_agent_template`, the governance-set marketplace commission
-    /// (5%) network commission flows to the treasury and the remainder is paid
+    /// (5%) marketplace commission flows to the treasury and the remainder is paid
     /// to `creator_wallet`.
     /// `creator` is the hex-encoded (0x-prefixed) creator address — required
     /// by the node. `template_id` optionally pins a stable id (registration

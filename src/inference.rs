@@ -220,7 +220,7 @@ impl InferenceClient {
     pub async fn get_provenance(&self, content_hash: &str) -> SdkResult<serde_json::Value> {
         self.rpc
             .call(
-                "tenzro_getProvenance",
+                "tenzro_getContentProvenance",
                 serde_json::json!({ "content_hash": content_hash }),
             )
             .await

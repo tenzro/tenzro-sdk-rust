@@ -86,7 +86,6 @@ impl SnapshotClient {
             )
             .await
     }
-
 }
 
 /// Compact summary returned by `tenzro_listSnapshots`. Per-chunk hashes
@@ -154,4 +153,3 @@ pub struct SnapshotChunk {
     #[serde(default)]
     pub data_b64: String,
 }
-

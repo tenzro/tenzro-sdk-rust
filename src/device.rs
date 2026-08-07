@@ -127,4 +127,68 @@ impl DeviceClient {
             .await
     }
 
+    /// The rails a payment can settle on, and what the smallest worthwhile
+    /// payment is on each.
+    ///
+    /// Read this before declaring a settlement asset. Supporting x402 and being
+    /// able to carry a micropayment are different properties: Base speaks x402
+    /// and still cannot carry a one-cent charge without ~10% overhead.
+    pub async fn settlement_networks(&self) -> SdkResult<Value> {
+        self.rpc
+            .call("tenzro_settlementNetworks", serde_json::json!({}))
+            .await
+    }
+
+    /// Ask where a specific charge would settle: accumulate below the
+    /// micro-settlement floor, settle on the Tenzro Ledger, settle on a
+    /// secondary rail, or no viable rail for the payee's asset.
+    ///
+    /// `tnzo_micro_usd` is needed to compare a TNZO amount against a rail's
+    /// fee. Omit it and the node settles on the home chain rather than routing
+    /// real money on a guessed exchange rate.
+    pub async fn route_payment(
+        &self,
+        amount_wei: &str,
+        asset: Option<&str>,
+        tnzo_micro_usd: Option<u64>,
+    ) -> SdkResult<Value> {
+        self.rpc
+            .call(
+                "tenzro_settlementNetworks",
+                serde_json::json!({
+                    "amount_wei": amount_wei,
+                    "asset": asset,
+                    "tnzo_micro_usd": tnzo_micro_usd,
+                }),
+            )
+            .await
+    }
+
+    /// Read an anchored interaction receipt and its attestation digest.
+    ///
+    /// The accounting layer: one record covers access, inference, storage and
+    /// marketplace alike, so an audit is a lookup rather than a reconciliation
+    /// across per-surface logs.
+    pub async fn get_interaction(&self, interaction_id: &str) -> SdkResult<Value> {
+        self.rpc
+            .call(
+                "tenzro_getInteraction",
+                serde_json::json!({ "interaction_id": interaction_id }),
+            )
+            .await
+    }
+
+    /// Check a receipt against what the node anchored.
+    ///
+    /// Compares content addresses rather than signatures, so the answer does
+    /// not depend on trusting the verifying node — the same digest can be
+    /// recomputed offline from the same published rule.
+    pub async fn verify_interaction(&self, interaction: Value) -> SdkResult<Value> {
+        self.rpc
+            .call(
+                "tenzro_verifyInteraction",
+                serde_json::json!({ "interaction": interaction }),
+            )
+            .await
+    }
 }
