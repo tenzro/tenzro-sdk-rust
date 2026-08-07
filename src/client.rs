@@ -619,6 +619,13 @@ impl TenzroClient {
         crate::adaptive_burn::AdaptiveBurnClient::new(self.rpc.clone())
     }
 
+    /// Creates a device-binding client — the devices bound to an identity,
+    /// what each proved about the hardware holding its key, whether a wallet
+    /// may be created yet, and machine ownership transfer.
+    pub fn device(&self) -> crate::device::DeviceClient {
+        crate::device::DeviceClient::new(self.rpc.clone())
+    }
+
     /// Creates a validator registry read client — `getValidatorState`
     /// / `listValidators` / `listActiveValidators`. Read-only;
     /// validators self-register via the staking transaction path.

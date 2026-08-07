@@ -3,7 +3,7 @@
 //! Operator-curated queryable data resources: vector DBs, RAG
 //! indices, document corpora, indexed datasets, live data feeds,
 //! embedding stores. Mirrors the tools registry shape, settled in
-//! TNZO with the standard 5% commission split.
+//! TNZO under the governance-set marketplace commission.
 
 use crate::error::SdkResult;
 use crate::rpc::RpcClient;

@@ -81,7 +81,7 @@ impl MarketplaceClient {
     ///   `AgentPricingModel` object is also accepted by passing a JSON string
     ///   (e.g. `serde_json::to_string(&model)?`).
     ///
-    /// On successful invocation via `run_agent_template`, the `AGENT_MARKETPLACE_COMMISSION_BPS`
+    /// On successful invocation via `run_agent_template`, the governance-set marketplace commission
     /// (5%) network commission flows to the treasury and the remainder is paid
     /// to `creator_wallet`.
     /// `creator` is the hex-encoded (0x-prefixed) creator address — required
@@ -133,7 +133,7 @@ impl MarketplaceClient {
     /// Invokes (runs) a spawned agent template through its full task cycle.
     ///
     /// For paid templates the `payer_wallet` is charged per invocation:
-    /// * `AGENT_MARKETPLACE_COMMISSION_BPS` (5%) flows to the network treasury
+    /// * the governance-set marketplace commission flows to the network treasury
     /// * the remainder is paid to the template's `creator_wallet`
     ///
     /// Returns the raw report JSON from `tenzro_runAgentTemplate`, which

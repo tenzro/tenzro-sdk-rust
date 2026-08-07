@@ -119,7 +119,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             None,                                  // template_id: let the node mint a UUID
             Some("did:tenzro:human:demo-creator"), // creator_did: bind to publisher DID
             // creator_wallet: MANDATORY for non-free pricing — receives 95% of each
-            // invocation fee. The 5% AGENT_MARKETPLACE_COMMISSION_BPS flows to treasury.
+            // invocation fee. The governance-set marketplace commission flows to treasury.
             Some("0x0000000000000000000000000000000000000001"),
             "per_execution:5000000000000000000", // 5 TNZO per execution
         )

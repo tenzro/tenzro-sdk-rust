@@ -355,7 +355,7 @@ pub struct AgentTemplate {
     #[serde(default)]
     pub creator_did: Option<String>,
     /// Creator payout wallet — mandatory for any non-free pricing, receives the
-    /// per-invocation fee minus the `AGENT_MARKETPLACE_COMMISSION_BPS` network commission
+    /// per-invocation fee minus the governance-set marketplace commission
     #[serde(default)]
     pub creator_wallet: Option<String>,
     /// Total successful invocations through `tenzro_runAgentTemplate`

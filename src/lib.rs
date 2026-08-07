@@ -92,6 +92,7 @@ pub mod cortex;
 pub mod crypto;
 pub mod custody;
 pub mod debridge;
+pub mod device;
 pub mod discovery;
 pub mod eip7702;
 pub mod erc7683;
