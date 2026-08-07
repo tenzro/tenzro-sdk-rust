@@ -2,7 +2,7 @@
 //!
 //! Client-side helpers for the three ERC-8004 registries —
 //! IdentityRegistry, ReputationRegistry, and ValidationRegistry —
-//! covering the canonical v0.6+ surface (mutators + reads) so the SDK
+//! covering the canonical Jan 2026 revision surface (mutators + reads) so the SDK
 //! is at parity with the node's RPC layer and the EVM precompile at
 //! `0x101a` / `0x101b` / `0x101c`.
 //!
@@ -101,7 +101,7 @@ impl Erc8004Client {
     }
 
     // ---------------------------------------------------------------
-    // Identity registry — v0.6+ mutators
+    // Identity registry — Jan 2026 revision mutators
     // ---------------------------------------------------------------
 
     /// ABI-encode `IdentityRegistry.setAgentURI(uint256 agentId, string metadataURI)`.
@@ -162,7 +162,7 @@ impl Erc8004Client {
     }
 
     // ---------------------------------------------------------------
-    // Identity registry — v0.6+ reads
+    // Identity registry — Jan 2026 revision reads
     // ---------------------------------------------------------------
 
     /// ABI-encode `IdentityRegistry.getMetadata(uint256 agentId, string metadataKey)`.
@@ -265,7 +265,7 @@ impl Erc8004Client {
             .await
     }
 
-    /// ABI-encode `ReputationRegistry.revokeFeedback(uint256 agentId, bytes32 feedbackId)` (v0.6+).
+    /// ABI-encode `ReputationRegistry.revokeFeedback(uint256 agentId, bytes32 feedbackId)` (Jan 2026 revision).
     pub async fn encode_revoke_feedback(
         &self,
         agent_id: &str,
@@ -282,7 +282,7 @@ impl Erc8004Client {
             .await
     }
 
-    /// ABI-encode `ReputationRegistry.appendResponse(uint256 agentId, bytes32 feedbackId, string responseURI)` (v0.6+).
+    /// ABI-encode `ReputationRegistry.appendResponse(uint256 agentId, bytes32 feedbackId, string responseURI)` (Jan 2026 revision).
     pub async fn encode_append_response(
         &self,
         agent_id: &str,
@@ -301,7 +301,7 @@ impl Erc8004Client {
             .await
     }
 
-    /// ABI-encode `ReputationRegistry.isFeedbackRevoked(uint256 agentId, bytes32 feedbackId)` (v0.6+).
+    /// ABI-encode `ReputationRegistry.isFeedbackRevoked(uint256 agentId, bytes32 feedbackId)` (Jan 2026 revision).
     pub async fn encode_is_feedback_revoked(
         &self,
         agent_id: &str,
@@ -318,7 +318,7 @@ impl Erc8004Client {
             .await
     }
 
-    /// ABI-encode `ReputationRegistry.getFeedbackResponses(uint256 agentId, bytes32 feedbackId)` (v0.6+).
+    /// ABI-encode `ReputationRegistry.getFeedbackResponses(uint256 agentId, bytes32 feedbackId)` (Jan 2026 revision).
     pub async fn encode_get_feedback_responses(
         &self,
         agent_id: &str,
