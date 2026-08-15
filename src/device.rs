@@ -191,34 +191,4 @@ impl DeviceClient {
             )
             .await
     }
-
-    /// Record an anchored settlement on other chains, in parallel.
-    ///
-    /// `targets` is `[{ "chain": "eip155:8453", "self_contained": true }, ..]`.
-    /// A self-contained mirror writes the canonical settlement bytes, so the
-    /// record stays readable with no Tenzro node — the only form that survives
-    /// the Tenzro Ledger losing state. A digest-only mirror is cheaper and
-    /// proves a payload you hold is the one that settled, but cannot say what
-    /// settled.
-    ///
-    /// Each target is dispatched independently: there is no two-phase commit
-    /// across chains that do not know about each other, so partial success is
-    /// the normal case and the report says which landed.
-    pub async fn mirror_settlement(
-        &self,
-        interaction_id: &str,
-        targets: Value,
-        primary_committed: bool,
-    ) -> SdkResult<Value> {
-        self.rpc
-            .call(
-                "tenzro_mirrorSettlement",
-                serde_json::json!({
-                    "interaction_id": interaction_id,
-                    "targets": targets,
-                    "primary_committed": primary_committed,
-                }),
-            )
-            .await
-    }
 }
